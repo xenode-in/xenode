@@ -19,6 +19,7 @@ export * from "./drive-bin";
 export * from "./drive-folders";
 export * from "./drive-sync";
 export * from "./drive-retirement";
+export * from "./account-deletion";
 export * from "./rate-limit";
 
 export async function listExternalAccountsForUser(userId: string) {

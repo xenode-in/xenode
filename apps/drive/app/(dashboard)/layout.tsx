@@ -13,7 +13,6 @@ import { DownloadProvider } from "@/contexts/DownloadContext";
 import { CryptoDashboardWrapper } from "@/components/dashboard/CryptoDashboardWrapper";
 import { DownloadProgress } from "@/components/dashboard/DownloadProgress";
 import { ensureUserUsage } from "@/lib/subscriptions/service";
-// import UploadDebugOverlay from "@/components/debug/UploadDebugOverlay"; // TODO: Remove after iOS debugging
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -85,7 +84,6 @@ export default async function DashboardLayout({
                 <UploadProgress />
                 <DownloadProgress />
               </div>
-              {/* <UploadDebugOverlay /> TODO: Remove after iOS debugging */}
             </UploadProvider>
           </PreviewProvider>
         </DownloadProvider>

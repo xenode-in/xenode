@@ -32,10 +32,11 @@ export async function beginTeamRetirement(input: { orgId: string; teamId: string
  * Account deletion: close the personal Space and bin its Drive files so the
  * purge pipeline deletes their ciphertext and releases their bytes; the quota
  * record and Space go once storage is empty (`finishPersonalRetirement`).
- * Refused while the account belongs to an organization or another product
- * still stores data in the Space. Returns the Space id, or null if none.
+ * Refused while the account belongs to an organization. Photos data is refused
+ * too unless `includePhotos` bins it as well; the Photos cron then purges it.
+ * Returns the Space id, or null if none.
  */
-export async function beginPersonalRetirement(input: { accountId: string }) {
+export async function beginPersonalRetirement(input: { accountId: string; includePhotos?: boolean }) {
   return withTransaction(async (session) => {
     const db = getDatabase();
     const space = await spacesCollection().findOne(
@@ -47,16 +48,24 @@ export async function beginPersonalRetirement(input: { accountId: string }) {
     if (await db.collection("member").countDocuments({ userId: input.accountId }, { session })) {
       throw new DriveUploadCommitError(409, "organization_membership", "Remove the account from its organizations first");
     }
-    if (await db.collection("storageobjects").countDocuments({ spaceId: space._id, productId: { $ne: "drive" } }, { session })) {
+    const retiring = input.includePhotos ? ["drive", "photos"] : ["drive"];
+    if (await db.collection("storageobjects").countDocuments({ spaceId: space._id, productId: { $nin: retiring } }, { session })) {
       throw new DriveUploadCommitError(409, "foreign_product_storage", "Another product still stores this account's data");
     }
     const now = new Date();
     await spacesCollection().updateOne({ _id: space._id, status: space.status }, { $set: { status: "deleted", updatedAt: now } }, { session });
     await db.collection("storageobjects").updateMany(
-      { spaceId: space._id, productId: "drive", deletedAt: null, purgeState: { $exists: false } },
+      { spaceId: space._id, productId: { $in: retiring }, deletedAt: null, purgeState: { $exists: false } },
       { $set: { deletedAt: now, updatedAt: now }, $inc: { __v: 1 } },
       { session },
     );
+    if (input.includePhotos) {
+      await db.collection("photoAssets").updateMany(
+        { spaceId: space._id, status: "active" },
+        { $set: { status: "trashed", trashedAt: now, updatedAt: now } },
+        { session },
+      );
+    }
     await stampDriveSyncObjects(space._id, { deletedAt: now }, session, true);
     return space._id;
   });
@@ -162,7 +171,11 @@ export async function finishPersonalRetirement(input: { spaceId: string }) {
     if (await db.collection("storageobjects").countDocuments({ spaceId: input.spaceId }, { session }) ||
       await db.collection("uploadsessions").countDocuments({ spaceId: input.spaceId, $or: [
         { status: { $in: ["pending", "completing", "cleaning", "blocked"] } }, { status: "completed", cleanupState: { $ne: "done" } },
-      ] }, { session })) return false;
+      ] }, { session }) ||
+      // Unfinished photo uploads still own blobs until the Photos cleanup cron confirms them gone.
+      await db.collection("photoUploads").countDocuments({ spaceId: input.spaceId, status: { $ne: "completed" } }, { session })) return false;
+    await db.collection("photoUploads").deleteMany({ spaceId: input.spaceId, status: "completed" }, { session });
+    await db.collection("photoAlbumsV2").deleteMany({ spaceId: input.spaceId }, { session });
     const albums = await db.collection("photoalbums").find({ spaceId: input.spaceId }, { session }).project({ _id: 1 }).toArray();
     await db.collection("albumsharelinks").deleteMany({ albumId: { $in: albums.map((album) => album._id) } }, { session });
     await db.collection("photoalbums").deleteMany({ spaceId: input.spaceId }, { session });

@@ -2,7 +2,7 @@
 
 This contract closes F18 (and the same-version overwrite noted under F06).
 Organization and team Spaces have one random AES-256 Space key per *version*.
-Each keyholder holds one RSA-OAEP-wrapped grant per version in
+Each keyholder holds one sealed grant (`xenode-kem/1`, see [44](44-post-quantum-encryption.md)) per version in
 `SpaceProductKey`; together those grants are the member's keyring.
 
 ## Grants
@@ -30,7 +30,16 @@ Each keyholder holds one RSA-OAEP-wrapped grant per version in
   lacks; new versions come only from rotation.
 
 - Removing a member, or demoting one to guest, also drops their team
-  memberships and revokes their grants in every Space of the organization.
+  memberships and revokes their grants in every Space of the organization. The
+  same transaction rotates the key of each team they shared: the request carries
+  `teamRotations: [{ teamId, rotationGrants }]` covering exactly that team's
+  remaining members, or the whole removal is refused
+  (`400 team_key_rotation_required`). `lib/orgs/keyRotation` validates and
+  stores every rotation; `lib/orgs/keyRotationClient` builds them in the
+  browser.
+- `GET /api/orgs/{orgId}/members/{userId}/rotation` (owner/admin, `?teamId=` for
+  one team) returns the newest version and the remaining members' public keys,
+  so an admin can rotate a team they do not belong to. It returns no grants.
 
 ## Records
 
@@ -52,9 +61,5 @@ Each keyholder holds one RSA-OAEP-wrapped grant per version in
 
 ## Known limits
 
-- Leaving the organization (removal or demotion) does not rotate the keys of
-  the teams the member belonged to; they lose access to the ciphertext, but
-  content written later under those team keys would be readable with keys
-  they already held. Team rotation needs grants for each affected team.
 - Records created before a rotation stay under their original version, edits
   included; there is no job that re-wraps old records to the newest version.

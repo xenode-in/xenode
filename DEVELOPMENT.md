@@ -19,8 +19,9 @@ the product you're working on.
 | MongoDB | 27017 | **Required** — users, sessions, product sessions, vault, storage metadata |
 | Redis | 6379 | Realtime tickets/pub-sub. Fail-closed: apps still run and you can log in without it |
 
-Each app reads its own `apps/<app>/.env.local` (git-ignored). They're already set
-up for the ports above.
+All three apps read one `.env.local` in the **repository root** (git-ignored).
+Copy `.env.example` to create it. Storage values must be present even for local
+work, because Drive and Photos validate them at startup.
 
 > **Dev origins use plain `localhost` ports**, not `*.localhost` subdomains — Accounts
 > `http://localhost:3001`, Drive `:3000`, Photos `:3002` (set via `NEXT_PUBLIC_*_ORIGIN` /
@@ -30,8 +31,7 @@ up for the ports above.
 > creates the `user` record on sign-up; Drive/Photos resolve the session by
 > reading that same user from their own connection. If the DB names differ,
 > login silently fails (the product can't find the just-created user) and you
-> get a redirect loop. The apps here all use
-> `mongodb://localhost:27017/refactor-xenode`.
+> get a redirect loop. The shared root file keeps them the same.
 
 ## Quick start
 
@@ -73,7 +73,7 @@ work unless Accounts is also up.
 5. Photos works the same way against its own `:3002` callback.
 
 First-party client redirect URIs are derived from `DRIVE_ORIGIN` / `PHOTOS_ORIGIN`
-in `apps/accounts/.env.local` (see `resolveFirstPartyClients` in
+in the root `.env.local` (see `resolveFirstPartyClients` in
 `@xenode/identity-core`), so localhost callbacks are allowed in dev.
 
 ## Persistent database (optional)
@@ -81,9 +81,12 @@ in `apps/accounts/.env.local` (see `resolveFirstPartyClients` in
 `npm run dev:mongo` is **ephemeral** — every restart is a clean slate. For data
 that survives restarts, run a real MongoDB instead and skip `dev:mongo`:
 
-- **MongoDB Community** installed as a local service, or
-- **Docker**: `docker run -d -p 27017:27017 mongo:7` (and
+- **MongoDB Community** as a local service started with `--replSet rs0`, or
+- **Docker**: `docker run -d -p 27017:27017 mongo:7 --replSet rs0` (and
   `docker run -d -p 6379:6379 redis:7` for realtime).
+
+Run `rs.initiate()` once in `mongosh`. A standalone server does not work: Xenode
+uses transactions, which need a replica set.
 
 The apps only care that something answers on `:27017` (and optionally `:6379`);
 no app config changes are needed.

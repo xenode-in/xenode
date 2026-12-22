@@ -1,8 +1,6 @@
-import mongoose from "mongoose";
 import { NextRequest, NextResponse } from "next/server";
 import { withTransaction } from "@xenode/database";
 import {
-  AuthzError,
   isAuthzError,
   requireAccessContext,
   toJsonResponse,
@@ -15,12 +13,11 @@ import {
   ProductSession,
 } from "@xenode/database/models";
 import { teamSpaceId } from "@xenode/spaces/ids";
+import { revokeMemberProductKeys } from "@xenode/spaces/product-keys";
 import {
-  fenceSpaceKeyring,
-  productKeyVersions,
-  putMemberProductKey,
-  revokeMemberProductKeys,
-} from "@xenode/spaces/product-keys";
+  normalizeRotationGrants,
+  removeTeamMemberWithRotation,
+} from "@/lib/orgs/keyRotation";
 import { publishSyncEvent } from "@/lib/realtime/publish";
 
 export const dynamic = "force-dynamic";
@@ -34,93 +31,6 @@ const REALTIME_PRODUCTS = [
 
 interface RouteParams {
   params: Promise<{ orgId: string; teamId: string; memberUserId: string }>;
-}
-
-interface RotationGrant {
-  memberUserId: string;
-  wrappedSpaceKey: string;
-  keyVersion: number;
-}
-
-function normalizeRotationGrants(value: unknown): RotationGrant[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((g: Record<string, unknown>) => ({
-    memberUserId: typeof g.memberUserId === "string" ? g.memberUserId.trim() : "",
-    wrappedSpaceKey:
-      typeof g.wrappedSpaceKey === "string" ? g.wrappedSpaceKey.trim() : "",
-    keyVersion: Number(g.keyVersion),
-  }));
-}
-
-/**
- * Validate that the rotation grants re-wrap the team key for EXACTLY the
- * remaining team members at a single new key version > the current max.
- * Returns the new key version, or null when the team has no remaining members.
- */
-function validateTeamRotation(args: {
-  remainingMemberIds: string[];
-  currentMaxKeyVersion: number;
-  rotationGrants: RotationGrant[];
-}): number | null {
-  if (args.remainingMemberIds.length === 0) return null;
-
-  const expected = new Set(args.remainingMemberIds);
-  const seen = new Set<string>();
-  let nextKeyVersion: number | null = null;
-
-  if (args.rotationGrants.length === 0) {
-    throw new AuthzError(
-      400,
-      "team_key_rotation_required",
-      "Removing this member requires a rotated team key for the remaining members",
-    );
-  }
-
-  for (const grant of args.rotationGrants) {
-    if (
-      !grant.memberUserId ||
-      !grant.wrappedSpaceKey ||
-      !Number.isInteger(grant.keyVersion) ||
-      grant.keyVersion < 1
-    ) {
-      throw new AuthzError(400, "invalid_rotation_grant", "Invalid rotation grant");
-    }
-    if (!expected.has(grant.memberUserId)) {
-      throw new AuthzError(
-        400,
-        "rotation_grant_member_mismatch",
-        "Rotation grants must cover only remaining team members",
-      );
-    }
-    if (seen.has(grant.memberUserId)) {
-      throw new AuthzError(400, "duplicate_rotation_grant", "Duplicate rotation grant");
-    }
-    seen.add(grant.memberUserId);
-    nextKeyVersion ??= grant.keyVersion;
-    if (nextKeyVersion !== grant.keyVersion) {
-      throw new AuthzError(
-        400,
-        "rotation_key_version_mismatch",
-        "Rotation grants must use the same key version",
-      );
-    }
-  }
-
-  if (seen.size !== expected.size) {
-    throw new AuthzError(
-      400,
-      "rotation_grants_incomplete",
-      "Rotation grants must cover every remaining team member",
-    );
-  }
-  if ((nextKeyVersion ?? 0) <= args.currentMaxKeyVersion) {
-    throw new AuthzError(
-      400,
-      "rotation_key_version_not_newer",
-      "Rotation key version must be newer than the current team key",
-    );
-  }
-  return nextKeyVersion;
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
@@ -141,30 +51,16 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const spaceId = teamSpaceId(orgId, teamId);
     const now = new Date();
     const nextKeyVersion = await withTransaction(async (mongoSession) => {
-      // Validate against the membership and key versions this commit sees.
-      await fenceSpaceKeyring({ spaceId, session: mongoSession });
-      const teamMembers = await mongoose.connection
-        .collection("teamMember")
-        .find({ teamId }, { session: mongoSession })
-        .toArray();
-      if (!teamMembers.some((tm) => tm.userId === memberUserId)) {
-        throw new AuthzError(404, "team_member_not_found", "Team member not found");
-      }
-      const versions = await productKeyVersions({ spaceId, session: mongoSession });
-      const nextKeyVersion = validateTeamRotation({
-        remainingMemberIds: teamMembers
-          .map((tm) => tm.userId as string)
-          .filter((id) => id !== memberUserId),
-        currentMaxKeyVersion: versions.at(-1) ?? 0,
+      const nextKeyVersion = await removeTeamMemberWithRotation({
+        orgId,
+        teamId,
+        memberUserId,
         rotationGrants,
+        actorAccountId: ctx.accountId,
+        session: mongoSession,
       });
 
-      await mongoose.connection
-        .collection("teamMember")
-        .deleteOne({ teamId, userId: memberUserId }, { session: mongoSession });
-
       await ProductSession.updateMany(
-
         {
           accountId: memberUserId,
           productId: { $in: ["drive", "photos", "mobile", "office-editor"] },
@@ -186,23 +82,6 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
         rotationReason: "member_removed",
         session: mongoSession,
       });
-
-      if (nextKeyVersion) {
-        // Remaining members keep every older version: content keeps the
-        // spaceKeyVersion it was written with.
-        for (const grant of rotationGrants) {
-          await putMemberProductKey({
-            spaceId,
-            productId: "drive",
-            memberAccountId: grant.memberUserId,
-            wrappedKey: grant.wrappedSpaceKey,
-            keyVersion: grant.keyVersion,
-            createdByAccountId: ctx.accountId,
-            rotationReason: "member_removed",
-            session: mongoSession,
-          });
-        }
-      }
       return nextKeyVersion;
     });
 

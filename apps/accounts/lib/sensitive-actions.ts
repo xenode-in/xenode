@@ -26,6 +26,8 @@ export const ACCOUNTS_RATE_LIMITS = {
   credentials: { bucket: "accounts:credentials", limit: 10, windowMs: 10 * MINUTE },
   /** Product key handoff creation. */
   keyHandoff: { bucket: "accounts:key-handoff", limit: 60, windowMs: 10 * MINUTE },
+  /** Permanent account deletion. */
+  accountDeletion: { bucket: "accounts:deletion", limit: 5, windowMs: 15 * MINUTE },
   /** Profile and onboarding updates. */
   profile: { bucket: "accounts:profile", limit: 30, windowMs: 10 * MINUTE },
 } as const satisfies Record<string, RateLimitRule>;

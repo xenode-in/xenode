@@ -116,9 +116,14 @@ export default async function SettingsPage() {
               Permanently delete your account and all associated data
             </p>
           </div>
-          <span className="text-xs text-muted-foreground bg-secondary px-3 py-1.5 rounded-lg">
-            Coming Soon
-          </span>
+          <a
+            href={`${ACCOUNTS_ORIGIN}/security#delete-account`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex shrink-0 items-center gap-1 rounded-lg bg-destructive/10 px-3 py-1.5 text-xs text-destructive hover:bg-destructive/15"
+          >
+            Delete account <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
       </div>
     </div>

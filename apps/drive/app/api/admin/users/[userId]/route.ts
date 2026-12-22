@@ -5,12 +5,10 @@ import Usage from "@/models/Usage";
 import { updateAdminPlan } from "@/lib/billing/admin-plans";
 import { jsonError } from "@/lib/billing/http";
 import ShareLink from "@/models/ShareLink";
-import DirectShare from "@/models/DirectShare";
 import ApiKey from "@/models/ApiKey";
 import mongoose from "mongoose";
 import {
-  beginPersonalRetirement,
-  deleteAccountIdentity,
+  deleteAccount,
   DriveUploadCommitError,
 } from "@xenode/database";
 
@@ -117,19 +115,13 @@ export async function DELETE(_req: NextRequest, { params }: RouteContext) {
   await dbConnect();
 
   try {
-    await beginPersonalRetirement({ accountId: userId });
+    await deleteAccount({ accountId: userId });
   } catch (error) {
     if (error instanceof DriveUploadCommitError) {
       return NextResponse.json({ error: error.message, code: error.code }, { status: error.status });
     }
     throw error;
   }
-  await deleteAccountIdentity(userId);
-  await Promise.all([
-    ShareLink.deleteMany({ createdBy: userId }),
-    DirectShare.deleteMany({ createdBy: userId }),
-    ApiKey.deleteMany({ userId }),
-  ]);
 
   return NextResponse.json({ success: true, status: "retiring" }, { status: 202 });
 }

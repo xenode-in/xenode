@@ -15,6 +15,7 @@ export async function revokeProductSessions(args: {
     | "device_revoked"
     | "sign_out_everywhere"
     | "password_changed"
+    | "deletion_started"
     | "issuer_session_revoked";
 }): Promise<number> {
   await connectDatabase();

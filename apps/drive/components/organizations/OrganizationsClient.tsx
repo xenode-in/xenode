@@ -61,11 +61,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { buildMemberRotation, type MemberRotation } from "@/lib/orgs/keyRotationClient";
 import {
   generateOrgSpaceKey,
   unwrapSpaceKeyring,
-  wrapSpaceKeyForCryptoKey,
-  wrapSpaceKeyForPublicKey,
+  wrapSpaceKey,
   wrapSpaceKeyringForPublicKey,
   type SpaceKeyringEntry,
 } from "@/lib/orgs/spaceKeyClient";
@@ -377,9 +377,10 @@ export function OrganizationsClient({ user, storageRegions }: { user: SessionUse
     setBusy("create");
     try {
       const rawSpaceKey = generateOrgSpaceKey();
-      const ownerWrappedSpaceKey = await wrapSpaceKeyForCryptoKey({
+      const ownerWrappedSpaceKey = await wrapSpaceKey({
         rawSpaceKey,
-        publicKey,
+        recipient: publicKey,
+        keyVersion: 1,
       });
       const data = await readJson<{ organization: Organization }>(
         await fetch("/api/orgs", {
@@ -607,101 +608,24 @@ export function OrganizationsClient({ user, storageRegions }: { user: SessionUse
 
     setBusy(`remove-${member.userId}`);
     try {
-      let rotationGrants: Array<{
-        memberUserId: string;
-        wrappedSpaceKey: string;
-        keyVersion: number;
-      }> = [];
-
+      let rotation: Partial<MemberRotation> = {};
       if (member.role !== "guest") {
         if (!publicKey) {
           setModalOpen(true);
           throw new Error("Unlock your vault before rotating organization keys");
         }
-
-        const keyData = await readJson<{ keys: SpaceProductKey[] }>(
-          await fetch(`/api/orgs/${manageOrg.id}/keys`),
-        );
-        const nextKeyVersion = (keyData.keys[0]?.keyVersion ?? 0) + 1;
-        const nextSpaceKey = generateOrgSpaceKey();
-        const remainingKeyMembers = members.filter(
-          (candidate) =>
-            candidate.userId !== member.userId && candidate.role !== "guest",
-        );
-        const otherMembers = remainingKeyMembers.filter(
-          (candidate) => candidate.userId !== currentUserId,
-        );
-        const otherEmails = otherMembers.map((candidate) => candidate.user?.email);
-
-        if (otherEmails.some((email) => !email)) {
-          throw new Error("Every remaining member needs an email before rotation");
-        }
-
-        const lookup = otherEmails.length
-          ? await readJson<{
-              recipients: RecipientLookup[];
-              unavailable: Array<{ email: string; reason: string }>;
-            }>(
-              await fetch("/api/orgs/recipients", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ emails: otherEmails }),
-              }),
-            )
-          : { recipients: [], unavailable: [] };
-
-        if (lookup.unavailable.length > 0) {
-          throw new Error(
-            lookup.unavailable
-              .map((item) => `${item.email}: ${item.reason}`)
-              .join(" | "),
-          );
-        }
-
-        const recipientByUserId = new Map(
-          lookup.recipients.map((recipient) => [recipient.userId, recipient]),
-        );
-        const missingRecipient = otherMembers.find(
-          (candidate) => !recipientByUserId.has(candidate.userId),
-        );
-        if (missingRecipient) {
-          throw new Error(
-            `${missingRecipient.user?.email || missingRecipient.userId}: public key is unavailable`,
-          );
-        }
-
-        rotationGrants = await Promise.all(
-          remainingKeyMembers.map(async (candidate) => {
-            const wrappedSpaceKey =
-              candidate.userId === currentUserId
-                ? await wrapSpaceKeyForCryptoKey({
-                    rawSpaceKey: nextSpaceKey,
-                    publicKey,
-                  })
-                : await wrapSpaceKeyForPublicKey({
-                    rawSpaceKey: nextSpaceKey,
-                    recipientPublicKey:
-                      recipientByUserId.get(candidate.userId)?.publicKey || "",
-                  });
-
-            if (!wrappedSpaceKey) {
-              throw new Error("Failed to prepare a rotation grant");
-            }
-
-            return {
-              memberUserId: candidate.userId,
-              wrappedSpaceKey,
-              keyVersion: nextKeyVersion,
-            };
-          }),
-        );
+        rotation = await buildMemberRotation({
+          orgId: manageOrg.id,
+          memberUserId: member.userId,
+          self: { userId: currentUserId, publicKey },
+        });
       }
 
       await readJson<{ removedMemberUserId: string }>(
         await fetch(`/api/orgs/${manageOrg.id}/members/${member.userId}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rotationGrants }),
+          body: JSON.stringify(rotation),
         }),
       );
 

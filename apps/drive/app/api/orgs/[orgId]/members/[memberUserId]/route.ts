@@ -14,6 +14,14 @@ import {
   assertOrgMember,
   type OrgMemberRecord,
 } from "@/lib/orgs/access";
+import {
+  leaveTeamsWithRotation,
+  normalizeRotationGrants,
+  normalizeTeamRotations,
+  putRotationGrants,
+  validateRotationGrants,
+  type RotationGrant,
+} from "@/lib/orgs/keyRotation";
 import { syncSeatsUsed } from "@/lib/orgs/billing/seats";
 import { emitActivity, ActivityAction } from "@/lib/orgs/activity";
 import { recordMembershipDeparture } from "@/lib/orgs/membershipHistory";
@@ -30,7 +38,6 @@ import {
   parseKeyringGrants,
   productKeyVersions,
   putMemberKeyring,
-  putMemberProductKey,
   revokeMemberProductKeys,
 } from "@xenode/spaces/product-keys";
 import { SpaceProductKey } from "@xenode/database/models";
@@ -46,34 +53,6 @@ const REALTIME_PRODUCTS = [
 
 interface RouteParams {
   params: Promise<{ orgId: string; memberUserId: string }>;
-}
-
-interface RotationGrantInput {
-  memberUserId?: unknown;
-  wrappedSpaceKey?: unknown;
-  keyVersion?: unknown;
-}
-
-interface TeamRecord {
-  id: string;
-  organizationId: string;
-}
-
-function normalizeRotationGrants(value: unknown): Array<{
-  memberUserId: string;
-  wrappedSpaceKey: string;
-  keyVersion: number;
-}> {
-  if (!Array.isArray(value)) return [];
-  return value.map((grant: RotationGrantInput) => ({
-    memberUserId:
-      typeof grant.memberUserId === "string" ? grant.memberUserId.trim() : "",
-    wrappedSpaceKey:
-      typeof grant.wrappedSpaceKey === "string"
-        ? grant.wrappedSpaceKey.trim()
-        : "",
-    keyVersion: Number(grant.keyVersion),
-  }));
 }
 
 function nonGuest(member: OrgMemberRecord): boolean {
@@ -106,95 +85,16 @@ function assertCanRemoveTarget(args: {
   }
 }
 
-function validateRotation(args: {
-  targetRole: OrgRole;
-  currentMaxKeyVersion: number;
-  remainingKeyMembers: OrgMemberRecord[];
-  rotationGrants: ReturnType<typeof normalizeRotationGrants>;
-}) {
-  if (args.targetRole === "guest") return null;
-
-  if (args.rotationGrants.length === 0) {
-    throw new AuthzError(
-      400,
-      "space_key_rotation_required",
-      "Removing this member requires a rotated space key for remaining members",
-    );
-  }
-
-  const expectedMembers = new Set(
-    args.remainingKeyMembers.map((member) => member.userId),
-  );
-  const seen = new Set<string>();
-  let nextKeyVersion: number | null = null;
-
-  for (const grant of args.rotationGrants) {
-    if (
-      !grant.memberUserId ||
-      !grant.wrappedSpaceKey ||
-      !Number.isInteger(grant.keyVersion) ||
-      grant.keyVersion < 1
-    ) {
-      throw new AuthzError(
-        400,
-        "invalid_rotation_grant",
-        "Each rotation grant requires memberUserId, wrappedSpaceKey, and keyVersion",
-      );
-    }
-    if (!expectedMembers.has(grant.memberUserId)) {
-      throw new AuthzError(
-        400,
-        "rotation_grant_member_mismatch",
-        "Rotation grants must cover only remaining organization members",
-      );
-    }
-    if (seen.has(grant.memberUserId)) {
-      throw new AuthzError(
-        400,
-        "duplicate_rotation_grant",
-        "Duplicate rotation grant",
-      );
-    }
-    seen.add(grant.memberUserId);
-    nextKeyVersion ??= grant.keyVersion;
-    if (nextKeyVersion !== grant.keyVersion) {
-      throw new AuthzError(
-        400,
-        "rotation_key_version_mismatch",
-        "Rotation grants must use the same key version",
-      );
-    }
-  }
-
-  if (seen.size !== expectedMembers.size) {
-    throw new AuthzError(
-      400,
-      "rotation_grants_incomplete",
-      "Rotation grants must cover every remaining non-guest member",
-    );
-  }
-  if ((nextKeyVersion ?? 0) <= args.currentMaxKeyVersion) {
-    throw new AuthzError(
-      400,
-      "rotation_key_version_not_newer",
-      "Rotation key version must be newer than the current space key",
-    );
-  }
-
-  return nextKeyVersion;
-}
-
 /**
- * Add the rotated version for every remaining keyholder. Older versions stay
- * active for them: content keeps its original `spaceKeyVersion`. Invitees
- * never received the new version, so their pending grants are revoked and the
- * invitation waits for an admin to grant the full keyring again.
+ * Store the organization rotation. Invitees never received the new version, so
+ * their pending grants are revoked and the invitation waits for an admin to
+ * grant the full keyring again.
  */
 async function storeRotation(args: {
   orgId: string;
   spaceId: string;
   actorAccountId: string;
-  rotationGrants: ReturnType<typeof normalizeRotationGrants>;
+  rotationGrants: RotationGrant[];
   session: ClientSession;
   now: Date;
 }) {
@@ -208,18 +108,12 @@ async function storeRotation(args: {
     { $set: { productKeyReady: false, updatedAt: args.now } },
     { session: args.session },
   );
-  for (const grant of args.rotationGrants) {
-    await putMemberProductKey({
-      spaceId: args.spaceId,
-      productId: "drive",
-      memberAccountId: grant.memberUserId,
-      wrappedKey: grant.wrappedSpaceKey,
-      keyVersion: grant.keyVersion,
-      createdByAccountId: args.actorAccountId,
-      rotationReason: "member_removed",
-      session: args.session,
-    });
-  }
+  await putRotationGrants({
+    spaceId: args.spaceId,
+    rotationGrants: args.rotationGrants,
+    createdByAccountId: args.actorAccountId,
+    session: args.session,
+  });
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteParams) {
@@ -228,6 +122,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { orgId, memberUserId } = await params;
     const body = await request.json().catch(() => ({}));
     const rotationGrants = normalizeRotationGrants(body.rotationGrants);
+    const teamRotations = normalizeTeamRotations(body.teamRotations);
 
     const membership = await assertOrgMember({ userId: ctx.userId, orgId });
     assertOrgAdminRole(membership.role);
@@ -241,7 +136,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       .lean<Array<{ _id: string }>>();
     const affectedSpaceIds = affectedSpaces.map((space) => space._id);
     const now = new Date();
-    const { targetMember, targetRole, remainingMembers, nextKeyVersion } =
+    const { targetMember, targetRole, remainingMembers, nextKeyVersion, rotatedTeamIds } =
       await withTransaction(async (mongoSession) => {
       // Validate against the membership and key versions this commit sees.
       await fenceSpaceKeyring({ spaceId: orgSpaceId, session: mongoSession });
@@ -269,31 +164,27 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
         (member) => member.userId !== memberUserId,
       );
       const versions = await productKeyVersions({ spaceId: orgSpaceId, session: mongoSession });
-      const nextKeyVersion = validateRotation({
-        targetRole,
-        currentMaxKeyVersion: versions.at(-1) ?? 0,
-        remainingKeyMembers: remainingMembers.filter(nonGuest),
-        rotationGrants,
-      });
-
-      const teams = await mongoose.connection
-        .collection<TeamRecord>("team")
-        .find({ organizationId: orgId }, { session: mongoSession })
-        .project({ id: 1, organizationId: 1 })
-        .toArray();
-      const teamIds = teams.map((team) => team.id);
+      const nextKeyVersion = targetRole === "guest"
+        ? null
+        : validateRotationGrants({
+            kind: "organization",
+            remainingMemberIds: remainingMembers.filter(nonGuest).map((member) => member.userId),
+            currentMaxKeyVersion: versions.at(-1) ?? 0,
+            rotationGrants,
+          });
 
       await membersCollection.deleteOne(
         { organizationId: orgId, userId: memberUserId },
         { session: mongoSession },
       );
 
-      if (teamIds.length > 0) {
-        await mongoose.connection.collection("teamMember").deleteMany(
-          { userId: memberUserId, teamId: { $in: teamIds } },
-          { session: mongoSession },
-        );
-      }
+      const rotatedTeamIds = await leaveTeamsWithRotation({
+        orgId,
+        memberUserId,
+        teamRotations,
+        actorAccountId: ctx.accountId,
+        session: mongoSession,
+      });
 
       await ProductSession.updateMany(
         {
@@ -328,7 +219,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
           now,
         });
       }
-      return { targetMember, targetRole, remainingMembers, nextKeyVersion };
+      return { targetMember, targetRole, remainingMembers, nextKeyVersion, rotatedTeamIds };
     });
 
     // Refresh the cached seat count now that a member is gone (best-effort).
@@ -379,6 +270,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       removedMemberUserId: memberUserId,
       rotated: !!nextKeyVersion,
       keyVersion: nextKeyVersion,
+      rotatedTeamIds,
       remainingMembers: remainingMembers.map((member) => ({
         userId: member.userId,
         role: normalizeOrgRole(member.role),
@@ -401,7 +293,8 @@ const ASSIGNABLE_ROLES: OrgRole[] = ["admin", "member", "guest"];
  *
  * Owner/admin only. Owner role is managed via ownership transfer, not here.
  * E2EE: rotation is driven by crossing the guest boundary —
- *   - non-guest → guest: revoke their grants + rotate the space key (rotationGrants required)
+ *   - non-guest → guest: revoke their grants + rotate the space key and the key of
+ *     each team they leave (rotationGrants, teamRotations required)
  *   - guest → non-guest: install grants for every issued version (`grants`, no bump)
  *   - admin ↔ member: no key change.
  */
@@ -461,26 +354,24 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         // Demotion out of key access → revoke + rotate for remaining members.
         const rotationGrants = normalizeRotationGrants(body.rotationGrants);
         const versions = await productKeyVersions({ spaceId: orgSpaceId, session });
-        const nextKeyVersion = validateRotation({
-          targetRole: "member",
+        validateRotationGrants({
+          kind: "organization",
+          remainingMemberIds: allMembers
+            .filter((member) => member.userId !== memberUserId && nonGuest(member))
+            .map((member) => member.userId),
           currentMaxKeyVersion: versions.at(-1) ?? 0,
-          remainingKeyMembers: allMembers.filter(
-            (member) => member.userId !== memberUserId && nonGuest(member),
-          ),
           rotationGrants,
         });
         await setRole();
         // Guests hold no workspace keys: drop team memberships and every
         // grant in the organization's Spaces, as removal does.
-        const teams = await mongoose.connection
-          .collection<TeamRecord>("team")
-          .find({ organizationId: orgId }, { session })
-          .project<{ id: string }>({ id: 1 })
-          .toArray();
-        await mongoose.connection.collection("teamMember").deleteMany(
-          { userId: memberUserId, teamId: { $in: teams.map((team) => team.id) } },
-          { session },
-        );
+        await leaveTeamsWithRotation({
+          orgId,
+          memberUserId,
+          teamRotations: normalizeTeamRotations(body.teamRotations),
+          actorAccountId: ctx.accountId,
+          session,
+        });
         const orgSpaces = await Space.find({ organizationId: orgId })
           .select("_id")
           .session(session)
@@ -492,17 +383,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
           rotationReason: "member_removed",
           session,
         });
-        if (nextKeyVersion) {
-          await storeRotation({
-            orgId,
-            spaceId: orgSpaceId,
-            actorAccountId: ctx.accountId,
-            rotationGrants,
-            session,
-            now,
-          });
-        }
-        return { currentRole, rotated: !!nextKeyVersion, unchanged: false };
+        await storeRotation({
+          orgId,
+          spaceId: orgSpaceId,
+          actorAccountId: ctx.accountId,
+          rotationGrants,
+          session,
+          now,
+        });
+        return { currentRole, rotated: true, unchanged: false };
       }
       if (!wasNonGuest && willBeNonGuest) {
         // Promotion into key access → every issued version, no bump.

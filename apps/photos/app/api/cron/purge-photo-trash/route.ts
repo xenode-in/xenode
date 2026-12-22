@@ -1,5 +1,6 @@
 import {
   PhotoAsset,
+  Space,
   connectDatabase,
   getDatabase,
   queuePhotoAssetPurge,
@@ -18,9 +19,18 @@ export async function GET(request: Request) {
     deleted = 0,
     retry = 0,
     blocked = 0;
+  // Deleted accounts skip the 30-day trash: their Space is already closed.
+  const closed = await Space.find({ type: "personal", status: "deleted" })
+    .sort({ updatedAt: 1 })
+    .limit(100)
+    .select("_id")
+    .lean();
   const expired = await PhotoAsset.find({
     status: "trashed",
-    trashedAt: { $lte: cutoff },
+    $or: [
+      { trashedAt: { $lte: cutoff } },
+      { spaceId: { $in: closed.map((space) => space._id) } },
+    ],
     purgeRequestedAt: { $exists: false },
   })
     .sort({ trashedAt: 1 })

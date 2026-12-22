@@ -29,10 +29,13 @@ const PLAN_DISPLAY_NAMES: Record<string, string> = {
 
 // ── Seller details ──────────────────────────────────────────────────────────
 // Xenode is not GST-registered, so no GSTIN / tax fields appear on the invoice.
-// TODO: replace addressLines with the real registered office address.
+// INVOICE_SELLER_ADDRESS holds the registered office, lines separated by "|".
 const COMPANY = {
   name: "Xenode Technologies Pvt. Ltd.",
-  addressLines: ["India"],
+  get addressLines() {
+    const lines = (process.env.INVOICE_SELLER_ADDRESS ?? "").split("|").map((line) => line.trim());
+    return lines.some(Boolean) ? lines.filter(Boolean) : ["India"];
+  },
   supportUrl: "xenode.in/dashboard/support",
   billingEmail: "billing@xenode.in",
 };
@@ -281,7 +284,7 @@ export async function renderInvoicePdf(
     text(ln, x1 + pad, fy, { font: helvB, size: 8, color: COLOR.fg });
     fy += 11;
   }
-  for (const ln of COMPANY.addressLines) {
+  for (const ln of COMPANY.addressLines.flatMap((line) => wrap(line, helv, 8, cardW - 2 * pad)).slice(0, 4)) {
     text(ln, x1 + pad, fy, { font: helv, size: 8, color: COLOR.muted });
     fy += 11;
   }

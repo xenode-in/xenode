@@ -20,7 +20,6 @@ import {
   UserCog,
   ShieldCheck,
   ScrollText,
-  Webhook,
 } from "lucide-react";
 
 export type WorkspaceKind = "personal" | "organization";
@@ -84,7 +83,6 @@ export const ORG_NAV: NavItem[] = [
   { label: "Analytics", href: "/dashboard/org/analytics", icon: BarChart3, roles: ADMINS },
   { label: "Security", href: "/dashboard/org/security", icon: ShieldCheck, roles: ADMINS },
   { label: "Audit Logs", href: "/dashboard/org/audit", icon: ScrollText, roles: ADMINS },
-  { label: "Integrations", href: "/dashboard/org/integrations", icon: Webhook, roles: ADMINS },
   { label: "Bin", href: "/dashboard/org/bin", icon: Trash2, roles: MEMBERS },
   { label: "Billing", href: "/dashboard/org/billing", icon: CreditCard, roles: ADMINS },
   { label: "Settings", href: "/dashboard/org/settings", icon: Settings },

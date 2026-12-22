@@ -19,11 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { OrgFilesClient } from "@/components/organizations/OrgFilesClient";
+import { buildMemberRotation } from "@/lib/orgs/keyRotationClient";
 import {
   generateOrgSpaceKey,
   unwrapSpaceKeyring,
-  wrapSpaceKeyForCryptoKey,
-  wrapSpaceKeyForPublicKey,
+  wrapSpaceKey,
   wrapSpaceKeyringForPublicKey,
   type SpaceKeyringEntry,
 } from "@/lib/orgs/spaceKeyClient";
@@ -153,7 +153,7 @@ export function OrgTeamsClient({
     setBusy("create");
     try {
       const rawSpaceKey = generateOrgSpaceKey();
-      const ownerWrappedTeamKey = await wrapSpaceKeyForCryptoKey({ rawSpaceKey, publicKey });
+      const ownerWrappedTeamKey = await wrapSpaceKey({ rawSpaceKey, recipient: publicKey, keyVersion: 1 });
       await readJson(
         await fetch(`/api/orgs/${orgId}/teams`, {
           method: "POST",
@@ -270,46 +270,12 @@ export function OrgTeamsClient({
     }
     setBusy(`remove-${member.userId}`);
     try {
-      const [{ keyVersion }] = await loadTeamKeyring(openTeam.id);
-      const nextKeyVersion = keyVersion + 1;
-      const nextSpaceKey = generateOrgSpaceKey();
-      const remaining = members.filter((m) => m.userId !== member.userId);
-      const others = remaining.filter((m) => m.userId !== currentUserId);
-      const otherEmails = others.map((m) => m.user?.email);
-      if (otherEmails.some((e) => !e)) {
-        throw new Error("Every remaining member needs an email before rotation");
-      }
-      const lookup = otherEmails.length
-        ? await readJson<{
-            recipients: RecipientLookup[];
-            unavailable: Array<{ email: string; reason: string }>;
-          }>(
-            await fetch("/api/orgs/recipients", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ emails: otherEmails }),
-            }),
-          )
-        : { recipients: [], unavailable: [] };
-      if (lookup.unavailable.length > 0) {
-        throw new Error(
-          lookup.unavailable.map((i) => `${i.email}: ${i.reason}`).join(" | "),
-        );
-      }
-      const byUserId = new Map(lookup.recipients.map((r) => [r.userId, r]));
-      const rotationGrants = await Promise.all(
-        remaining.map(async (m) => {
-          const wrappedSpaceKey =
-            m.userId === currentUserId
-              ? await wrapSpaceKeyForCryptoKey({ rawSpaceKey: nextSpaceKey, publicKey })
-              : await wrapSpaceKeyForPublicKey({
-                  rawSpaceKey: nextSpaceKey,
-                  recipientPublicKey: byUserId.get(m.userId)?.publicKey || "",
-                });
-          if (!wrappedSpaceKey) throw new Error("Failed to prepare a rotation grant");
-          return { memberUserId: m.userId, wrappedSpaceKey, keyVersion: nextKeyVersion };
-        }),
-      );
+      const { rotationGrants } = await buildMemberRotation({
+        orgId,
+        memberUserId: member.userId,
+        teamId: openTeam.id,
+        self: { userId: currentUserId, publicKey },
+      });
       await readJson(
         await fetch(`/api/orgs/${orgId}/teams/${openTeam.id}/members/${member.userId}`, {
           method: "DELETE",

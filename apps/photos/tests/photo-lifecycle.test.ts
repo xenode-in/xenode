@@ -191,6 +191,24 @@ describe("Photos transactional trash and permanent cleanup", () => {
       "active",
     );
   });
+  it("erases a deleted account's photos without the 30-day trash wait", async () => {
+    const f = await fixture();
+    const runCron = () =>
+      cron(
+        new Request("http://localhost/cron", {
+          headers: { authorization: "Bearer photo-test-cron" },
+        }),
+      );
+    await changePhotoTrash(selection);
+    // Freshly trashed in an open Space: the retention window still applies.
+    expect((await (await runCron()).json()).queued).toBe(0);
+    await Space.updateOne({ _id: spaceId }, { $set: { status: "deleted" } });
+    expect(await (await runCron()).json()).toMatchObject({ queued: 1, deleted: 1 });
+    expect(await PhotoAsset.countDocuments({})).toBe(0);
+    expect(
+      await f.db.collection("storageobjects").countDocuments({}),
+    ).toBe(0);
+  });
   it("honors outstanding PUT expiry and refuses restore after purge intent", async () => {
     const f = await fixture();
     await changePhotoTrash(selection);

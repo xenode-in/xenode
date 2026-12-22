@@ -31,11 +31,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { OrgPageHeader, OrgSectionCard, OrgLoading } from "@/components/organizations/org-ui";
+import { buildMemberRotation } from "@/lib/orgs/keyRotationClient";
 import {
-  generateOrgSpaceKey,
   unwrapSpaceKeyring,
-  wrapSpaceKeyForCryptoKey,
-  wrapSpaceKeyForPublicKey,
   wrapSpaceKeyringForPublicKey,
 } from "@/lib/orgs/spaceKeyClient";
 import { formatDate } from "@/lib/utils";
@@ -143,35 +141,17 @@ export function OrgUsersClient({ orgId, role }: { orgId: string; role: OrgRole }
     return new Map(data.recipients.map((r) => [r.email.toLowerCase(), r]));
   }
 
-  // Re-wrap a freshly generated space key for every remaining non-guest member
-  // except the one being removed/demoted. Returns rotation grants + version.
-  async function buildRotation(excludeUserId: string) {
+  // New organization and team keys for everyone who stays.
+  function buildRotation(memberUserId: string) {
     if (!publicKey) {
       setModalOpen(true);
       throw new Error("Unlock your vault before rotating keys");
     }
-    const [{ keyVersion }] = await loadSpaceKeyring();
-    const nextKeyVersion = keyVersion + 1;
-    const nextSpaceKey = generateOrgSpaceKey();
-    const remaining = members.filter((m) => m.userId !== excludeUserId && m.role !== "guest");
-    const others = remaining.filter((m) => m.userId !== currentUserId);
-    const emails = others.map((m) => m.user?.email);
-    if (emails.some((e) => !e)) throw new Error("Every remaining member needs an email before rotation");
-    const byEmail = await lookupRecipients(emails.filter(Boolean) as string[]);
-    const grants = await Promise.all(
-      remaining.map(async (m) => {
-        const wrappedSpaceKey =
-          m.userId === currentUserId
-            ? await wrapSpaceKeyForCryptoKey({ rawSpaceKey: nextSpaceKey, publicKey })
-            : await wrapSpaceKeyForPublicKey({
-                rawSpaceKey: nextSpaceKey,
-                recipientPublicKey: byEmail.get((m.user?.email || "").toLowerCase())?.publicKey || "",
-              });
-        if (!wrappedSpaceKey) throw new Error("Failed to prepare a rotation grant");
-        return { memberUserId: m.userId, wrappedSpaceKey, keyVersion: nextKeyVersion };
-      }),
-    );
-    return grants;
+    return buildMemberRotation({
+      orgId,
+      memberUserId,
+      self: { userId: currentUserId, publicKey },
+    });
   }
 
   async function invite() {
@@ -299,7 +279,7 @@ export function OrgUsersClient({ orgId, role }: { orgId: string; role: OrgRole }
       const body: Record<string, unknown> = { role: newRole };
       const wasGuest = member.role === "guest";
       if (!wasGuest && newRole === "guest") {
-        body.rotationGrants = await buildRotation(member.userId);
+        Object.assign(body, await buildRotation(member.userId));
       } else if (wasGuest && newRole !== "guest") {
         const email = member.user?.email;
         if (!email) throw new Error("This member needs an email to gain key access");
@@ -332,7 +312,7 @@ export function OrgUsersClient({ orgId, role }: { orgId: string; role: OrgRole }
     setBusy(`remove-${member.userId}`);
     try {
       const body: Record<string, unknown> = {};
-      if (member.role !== "guest") body.rotationGrants = await buildRotation(member.userId);
+      if (member.role !== "guest") Object.assign(body, await buildRotation(member.userId));
       await readJson(
         await fetch(`/api/orgs/${orgId}/members/${member.userId}`, {
           method: "DELETE",

@@ -26,7 +26,7 @@ async function main() {
   try {
     server = await MongoMemoryReplSet.create({
       instanceOpts: [{ port: PORT, ip: "127.0.0.1" }],
-      replSet: { count: 1, storageEngine: "wiredTiger", ip: "127.0.0.1" },
+      replSet: { name: "rs0", count: 1, storageEngine: "wiredTiger", ip: "127.0.0.1" },
     });
   } catch (error) {
     console.error(

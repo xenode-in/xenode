@@ -15,7 +15,8 @@ caller’s Photos Space/action before accessing records.
 - `POST /api/photos/assets/purge` records an immutable purge intent and returns
   202. It does not immediately discard metadata or quota.
 - `GET /api/cron/purge-photo-trash` requires the scheduler bearer secret. It
-  queues trash older than 30 days and processes at most 100 pending manifests.
+  queues trash older than 30 days, and trash of any age whose personal Space is
+  closed because the account was deleted, and processes at most 100 pending manifests.
   The hourly schedule is in Photos’ existing shared Vercel/Docker contract.
 
 The shared storage purge engine handles exact keys, retained references across

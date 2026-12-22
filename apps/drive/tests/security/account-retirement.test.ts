@@ -95,10 +95,50 @@ describe("admin account deletion", () => {
     expect((await StorageObject.findById(object._id).lean())?.deletedAt).toBeUndefined();
   });
 
-  it("refuses while another product still stores the account's data", async () => {
+  it("refuses while a paid plan would keep charging", async () => {
+    const { accountId, ref } = await account();
+    const subscriptions = getDatabase().collection("subscriptions");
+    await subscriptions.insertOne({ userId: accountId, accountId: null, status: "active", cancelAtPeriodEnd: false });
+    const response = await remove(accountId);
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("active_subscription");
+    expect(await getDatabase().collection("user").countDocuments({ _id: ref })).toBe(1);
+
+    await subscriptions.updateOne({ userId: accountId }, { $set: { cancelAtPeriodEnd: true } });
+    expect((await remove(accountId)).status).toBe(202);
+    // The payment history outlives the account.
+    expect(await subscriptions.countDocuments({ userId: accountId })).toBe(1);
+  });
+
+  it("bins Photos with the account and keeps the Space until they are erased", async () => {
+    const { accountId, spaceId, object } = await account();
+    const db = getDatabase();
+    const { insertedId } = await db.collection("storageobjects").insertOne({
+      productId: "photos", spaceId, bucketId: object.bucketId, key: `users/${accountId}/photo`, size: 1,
+    });
+    await db.collection("photoAssets").insertOne({
+      assetId: "photo", spaceId, storageObjectId: String(insertedId), status: "active", createdByAccountId: accountId,
+    });
+    await db.collection("photoAlbumsV2").insertOne({ albumId: "album", spaceId, encryptedName: "sealed" });
+    expect((await remove(accountId)).status).toBe(202);
+    expect((await db.collection("photoAssets").findOne({ assetId: "photo" }))?.status).toBe("trashed");
+    expect((await db.collection("storageobjects").findOne({ _id: insertedId }))?.deletedAt).toBeInstanceOf(Date);
+
+    process.env.CRON_SECRET = "retire-test";
+    const sweep = () => retireCron(new NextRequest("http://localhost/api/cron/purge-orgs", {
+      headers: { authorization: "Bearer retire-test" },
+    }));
+    expect((await (await sweep()).json()).purgedAccounts).toBe(0);
+    // Stand-in for the Photos cron, which owns erasing its own ciphertext.
+    await db.collection("storageobjects").deleteOne({ _id: insertedId });
+    expect((await (await sweep()).json()).purgedAccounts).toBe(1);
+    expect(await db.collection("photoAlbumsV2").countDocuments({ spaceId })).toBe(0);
+  });
+
+  it("refuses while an unknown product still stores the account's data", async () => {
     const { accountId, spaceId, object } = await account();
     await StorageObject.collection.insertOne({
-      productId: "photos", spaceId, bucketId: object.bucketId, key: `users/${accountId}/photo`, size: 1,
+      productId: "mobile", spaceId, bucketId: object.bucketId, key: `users/${accountId}/photo`, size: 1,
     });
     const response = await remove(accountId);
     expect(response.status).toBe(409);

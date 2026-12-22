@@ -80,8 +80,10 @@ See [the reconciliation contract](gpt-6-astra-audit/34-storage-usage-reconciliat
 - `expire-plans`: subscription/grace lifecycle reconciliation.
 - `purge-bin`: removes expired encrypted blobs before deleting object rows.
 - `cleanup-orphans`: reconciles failed/incomplete object uploads.
+- `purge-photo-trash` (Photos): erases trash after 30 days, or at once for
+  deleted accounts. `purge-orgs` waits for it before removing the Space.
 - `purge-orgs`: removes organizations after their restoration window, and
-  finishes admin account deletions: purges each closed personal Space's files,
+  finishes account deletions (self-service and admin): purges each closed personal Space's files,
   then its quota record and Space.
 
 All cron endpoints require `Authorization: Bearer ${CRON_SECRET}`.

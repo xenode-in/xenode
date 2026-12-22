@@ -4,9 +4,10 @@ import { DELETE as memberDELETE } from "@/app/api/orgs/[orgId]/members/[memberUs
 import { getServerSession } from "@/lib/auth/session";
 import Bucket from "@/models/Bucket";
 import { createTestProductKey, SpaceProductKey } from "@/tests/helpers/spaceProductKeys";
-import { organizationSpaceId } from "@xenode/spaces/ids";
-import { ensureOrganizationSpace } from "@xenode/spaces/repository";
-import { ProductSession } from "@xenode/database";
+import { organizationSpaceId, teamSpaceId } from "@xenode/spaces/ids";
+import { ensureOrganizationSpace, ensureTeamSpace } from "@xenode/spaces/repository";
+import { ProductSession, UserVault } from "@xenode/database";
+import { GET as rotationGET } from "@/app/api/orgs/[orgId]/members/[memberUserId]/rotation/route";
 
 const mockedGetServerSession = vi.mocked(getServerSession);
 
@@ -174,6 +175,7 @@ describe("organization member removal", () => {
       name: "Design",
       createdAt: new Date(),
     });
+    await ensureTeamSpace({ accountId: "owner_1", organizationId: "org_1", teamId: "team_1" });
     await Bucket.db.collection("teamMember").insertOne({
       userId: "user_1",
       teamId: "team_1",
@@ -233,6 +235,93 @@ describe("organization member removal", () => {
     })).toBe(2);
     expect((await Bucket.db.collection("invitation").findOne({ id: "inv_ready" }))?.productKeyReady).toBe(false);
     expect(await SpaceProductKey.countDocuments({ memberAccountId: "invitee_1", status: "revoked" })).toBe(1);
+  });
+
+  /** owner_1, admin_1 and user_1 share team_1; only user_1 is in team_solo. */
+  async function createTeams() {
+    for (const [id, users] of [["team_1", ["owner_1", "admin_1", "user_1"]], ["team_solo", ["user_1"]]] as const) {
+      await Bucket.db.collection("team").insertOne({ id, organizationId: "org_1", name: id, createdAt: new Date() });
+      await ensureTeamSpace({ accountId: "owner_1", organizationId: "org_1", teamId: id });
+      for (const userId of users) {
+        await Bucket.db.collection("teamMember").insertOne({ userId, teamId: id, createdAt: new Date() });
+        await createTestProductKey({
+          spaceId: teamSpaceId("org_1", id), memberAccountId: userId,
+          wrappedKey: `${id}-${userId}-v1`, keyVersion: 1, createdByAccountId: "owner_1",
+        });
+      }
+    }
+  }
+
+  async function createKeyedOrg() {
+    process.env.ORGS_ENABLED = "true";
+    mockSession("owner_1");
+    await createOrg();
+    await addMember("owner_1", "owner");
+    await addMember("admin_1", "admin");
+    await addMember("user_1", "member");
+    for (const userId of ["owner_1", "admin_1", "user_1"]) await addProductKey(userId, 1);
+    await createTeams();
+  }
+
+  const grants = (label: string, keyVersion = 2) => ["owner_1", "admin_1"].map((memberUserId) => ({
+    memberUserId, wrappedSpaceKey: `${label}-${memberUserId}-v${keyVersion}`, keyVersion,
+  }));
+
+  it("refuses to leave a team key unrotated when a member leaves the organization", async () => {
+    await createKeyedOrg();
+    for (const teamRotations of [
+      undefined,
+      [{ teamId: "team_1", rotationGrants: grants("team").slice(0, 1) }],
+      [{ teamId: "team_1", rotationGrants: grants("team", 1) }],
+      [{ teamId: "team_other", rotationGrants: grants("team") }],
+    ]) {
+      const response = await memberDELETE(
+        deleteRequest({ rotationGrants: grants("org"), teamRotations }), params("user_1"));
+      expect(response.status).toBe(400);
+    }
+    // The whole removal rolled back, the organization rotation included.
+    expect(await Bucket.db.collection("member").countDocuments({ userId: "user_1" })).toBe(1);
+    expect(await Bucket.db.collection("teamMember").countDocuments({ userId: "user_1" })).toBe(2);
+    expect(await SpaceProductKey.countDocuments({ keyVersion: 2 })).toBe(0);
+    expect(await SpaceProductKey.countDocuments({ status: "revoked" })).toBe(0);
+  });
+
+  it("rotates the key of every team the removed member shared", async () => {
+    await createKeyedOrg();
+    const response = await memberDELETE(deleteRequest({
+      rotationGrants: grants("org"),
+      teamRotations: [{ teamId: "team_1", rotationGrants: grants("team") }],
+    }), params("user_1"));
+    expect(response.status).toBe(200);
+    // Nobody is left in team_solo, so there is no key to issue there.
+    expect((await response.json()).rotatedTeamIds).toEqual(["team_1"]);
+    const teamKeys = { spaceId: teamSpaceId("org_1", "team_1") as string, status: "active" as const };
+    expect(await SpaceProductKey.countDocuments({ ...teamKeys, keyVersion: 2 })).toBe(2);
+    expect(await SpaceProductKey.countDocuments({ ...teamKeys, keyVersion: 1 })).toBe(2);
+    expect(await SpaceProductKey.countDocuments({ memberAccountId: "user_1", status: { $ne: "revoked" } })).toBe(0);
+    expect(await Bucket.db.collection("teamMember").countDocuments({ userId: "user_1" })).toBe(0);
+  });
+
+  it("gives an admin the public keys and versions a rotation needs", async () => {
+    await createKeyedOrg();
+    await UserVault.collection.insertOne({ accountId: "admin_1", sharingPublicKey: "public-admin" } as never);
+    const url = "http://localhost/api/orgs/org_1/members/user_1/rotation";
+    const response = await rotationGET(new NextRequest(url), params("user_1"));
+    expect(response.status).toBe(200);
+    const { rotations } = await response.json();
+    expect(rotations.map((entry: { teamId: string | null }) => entry.teamId)).toEqual([null, "team_1"]);
+    for (const entry of rotations) {
+      expect(entry.keyVersion).toBe(1);
+      expect(entry.members).toEqual([
+        { userId: "owner_1", label: "owner_1", publicKey: null },
+        { userId: "admin_1", label: "admin_1", publicKey: "public-admin" },
+      ]);
+    }
+    const team = await rotationGET(new NextRequest(`${url}?teamId=team_1`), params("user_1"));
+    expect((await team.json()).rotations.map((entry: { teamId: string }) => entry.teamId)).toEqual(["team_1"]);
+
+    mockSession("user_1");
+    expect((await rotationGET(new NextRequest(url), params("admin_1"))).status).toBe(403);
   });
 
   it("removes guests without requiring key rotation", async () => {
