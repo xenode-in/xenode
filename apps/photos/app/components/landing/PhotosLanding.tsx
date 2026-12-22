@@ -37,8 +37,8 @@ const features = [
   },
   {
     icon: Users,
-    title: "Share intentionally",
-    copy: "Create albums and share selected memories without exposing the rest of your private library.",
+    title: "Make albums",
+    copy: "Group the moments that belong together. Album names are encrypted too, so only you can read them.",
   },
 ];
 
@@ -51,7 +51,7 @@ const faqs = [
   {
     question: "What happens on a new device?",
     answer:
-      "Sign in to Xenode Accounts and unlock your Vault with your password or recovery kit. Only then can Photos receive its encrypted product key.",
+      "Sign in, then enter your Vault password or recovery phrase. Only then can that device open your photos.",
   },
   {
     question: "Can I download my originals?",
@@ -63,7 +63,7 @@ const faqs = [
 function Brand() {
   return (
     <span className="inline-flex items-baseline gap-2">
-      <span className="font-[var(--font-brand)] text-2xl font-semibold italic tracking-tight">
+      <span className="font-brand text-2xl font-semibold italic tracking-tight">
         Xenode
       </span>
       <span className="text-sm font-semibold">Photos</span>
@@ -113,7 +113,7 @@ export function PhotosLanding({ signedIn }: { signedIn: boolean }) {
             <h1 className="text-balance text-[clamp(3.5rem,7vw,6.7rem)] font-medium leading-[0.88] tracking-[-0.075em]">
               Your life,
               <br />
-              <span className="font-[var(--font-brand)] font-normal italic text-emerald-700 dark:text-emerald-300">
+              <span className="font-brand font-normal italic text-emerald-700 dark:text-emerald-300">
                 in your eyes only.
               </span>
             </h1>
@@ -183,7 +183,7 @@ export function PhotosLanding({ signedIn }: { signedIn: boolean }) {
             <h2 className="mt-5 text-balance text-4xl font-medium tracking-[-0.045em] md:text-6xl">
               The cloud holds your photos.
               <br />
-              <span className="font-[var(--font-brand)] italic">
+              <span className="font-brand italic">
                 It never gets the keys.
               </span>
             </h2>
@@ -227,7 +227,7 @@ export function PhotosLanding({ signedIn }: { signedIn: boolean }) {
             <h2 className="mt-5 max-w-lg text-5xl font-medium leading-[0.98] tracking-[-0.055em] md:text-6xl">
               Less managing.
               <br />
-              More <span className="font-[var(--font-brand)] italic">living.</span>
+              More <span className="font-brand italic">living.</span>
             </h2>
             <div className="mt-12 space-y-4">
               {features.map(({ icon: Icon, title, copy }) => (

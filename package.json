@@ -14,6 +14,7 @@
     "dev": "npm run dev --workspace @xenode/drive",
     "dev:all": "turbo run dev",
     "dev:mongo": "node scripts/dev-mongo.mjs",
+    "dev:redis": "docker compose -f docker-compose.redis.yaml up",
     "dev:accounts": "npm run dev --workspace @xenode/accounts",
     "dev:drive": "npm run dev --workspace @xenode/drive",
     "dev:photos": "npm run dev --workspace @xenode/photos-web",

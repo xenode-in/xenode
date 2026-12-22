@@ -37,9 +37,7 @@ export default async function DevicesPage() {
 
   return (
     <AccountShell user={session.user}>
-      <main className="mx-auto w-full max-w-[1200px] border-x border-border/65 px-5 py-10 md:px-10 md:py-14">
-        <DevicesList initialDevices={devices} />
-      </main>
+      <DevicesList initialDevices={devices} />
     </AccountShell>
   );
 }

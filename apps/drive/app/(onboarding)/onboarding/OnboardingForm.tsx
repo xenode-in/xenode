@@ -11,7 +11,6 @@ import { consumePostAuthRedirect } from "@/lib/postAuthRedirect";
 import type { IPlan } from "@/models/PricingConfig";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
 
 const ACCOUNTS_ORIGIN =
   getPublicProductOrigin("accounts");
@@ -19,7 +18,6 @@ const ACCOUNTS_ORIGIN =
 export function OnboardingForm() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
-  const [encryptByDefault, setEncryptByDefault] = useState(true);
   const [selectedPlan, setSelectedPlan] = useState("free");
   const [plans, setPlans] = useState<IPlan[]>([]);
   const [isPending, startTransition] = useTransition();
@@ -38,7 +36,7 @@ export function OnboardingForm() {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ onboarded: true, encryptByDefault }),
+          body: JSON.stringify({ onboarded: true }),
         });
         if (!profileResponse.ok) {
           const payload = (await profileResponse.json().catch(() => ({}))) as {
@@ -74,8 +72,7 @@ export function OnboardingForm() {
       <CardHeader>
         <CardTitle>Set up Xenode Drive</CardTitle>
         <p className="text-sm text-muted-foreground">
-          Choose your Drive preferences. Vault creation, recovery, and account
-          security now live in Xenode Accounts.
+          Two quick choices and you’re ready to go.
         </p>
       </CardHeader>
       <CardContent className="space-y-7">
@@ -83,10 +80,10 @@ export function OnboardingForm() {
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-5 w-5 text-primary" />
             <div className="flex-1">
-              <p className="font-medium">Vault v2 protects every product</p>
+              <p className="font-medium">Only you can open your files</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Create or recover your Account Root Key in Accounts. Drive only
-                receives its one-time ProductSpaceKey handoff.
+                Everything is encrypted on your device before it’s uploaded. Your
+                Vault password unlocks it, and only you know it.
               </p>
               <a
                 href={`${ACCOUNTS_ORIGIN}/security/vault`}
@@ -94,7 +91,7 @@ export function OnboardingForm() {
                 rel="noreferrer"
                 className="mt-3 inline-flex items-center gap-1 text-sm text-primary hover:underline"
               >
-                Manage encrypted Vault <ExternalLink className="h-3.5 w-3.5" />
+                Manage Vault password <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
           </div>
@@ -115,16 +112,6 @@ export function OnboardingForm() {
               </Button>
             ))}
           </div>
-        </section>
-
-        <section className="flex items-center justify-between gap-4 rounded-xl border p-4">
-          <div>
-            <h2 className="text-sm font-medium">Encrypt uploads by default</h2>
-            <p className="text-xs text-muted-foreground">
-              Encryption happens in this browser before upload.
-            </p>
-          </div>
-          <Switch checked={encryptByDefault} onCheckedChange={setEncryptByDefault} />
         </section>
 
         <section className="space-y-3">

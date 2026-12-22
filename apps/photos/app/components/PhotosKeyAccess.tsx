@@ -113,7 +113,7 @@ function UnlockControl({
   const productCrypto = useProductCrypto();
   const restoreProductKey = productCrypto.restore;
   const [session, setSession] = useState<PhotosSessionInfo | null>(null);
-  const [status, setStatus] = useState("Checking product session...");
+  const [status, setStatus] = useState("Checking your account…");
   const [brokerUrl, setBrokerUrl] = useState<string | null>(null);
   const [interactionUrl, setInteractionUrl] = useState<string | null>(null);
   const [unlockError, setUnlockError] = useState(false);
@@ -136,7 +136,7 @@ function UnlockControl({
         signal, waitForCreation: Boolean(signal),
       });
       if (response.status === 410) {
-        throw new Error("The one-time handoff expired. Please try again.");
+        throw new Error("That took too long. Please try again.");
       }
       const payload = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -187,7 +187,7 @@ function UnlockControl({
     handoffInFlight.current = true;
     setShowUnlockOverlay(true);
     setUnlockError(false);
-    setStatus("Verifying this Photos session with Xenode Accounts…");
+    setStatus("Checking your account…");
     try {
       const request = await createProductHandoffRequest({
         accountsOrigin,
@@ -199,13 +199,13 @@ function UnlockControl({
         mode: "iframe",
       });
       pending.current.set(request.binding.transactionId, request);
-      setStatus("Securely exchanging a one-time encrypted key…");
+      setStatus("Unlocking your photos…");
       setBrokerUrl(request.brokerUrl);
     } catch (error) {
       handoffInFlight.current = false;
       setUnlockError(true);
       setStatus(
-        error instanceof Error ? error.message : "Could not start handoff.",
+        error instanceof Error ? error.message : "Couldn’t unlock Photos. Please try again.",
       );
     }
   }, [accountsOrigin, pending, productCrypto, session]);
@@ -266,7 +266,7 @@ function UnlockControl({
     if (bootstrappedSession.current === bootstrapKey) return;
     bootstrappedSession.current = bootstrapKey;
     let cancelled = false;
-    setStatus("Checking Photos encryption…");
+    setStatus("Unlocking your photos…");
     void restoreProductKey(session.spaceId)
       .then((restored) => {
         if (cancelled) return;
@@ -284,7 +284,7 @@ function UnlockControl({
         setStatus(
           error instanceof Error
             ? error.message
-            : "Could not restore Photos encryption.",
+            : "Couldn’t unlock Photos. Please try again.",
         );
       });
     return () => {
@@ -317,7 +317,7 @@ function UnlockControl({
         target.searchParams.set("mode", "popup");
         setBrokerUrl(null);
         setInteractionUrl(target.toString());
-        setStatus("Confirm the unlock in Xenode Accounts.");
+        setStatus("Enter your Vault password in Xenode Accounts to continue.");
         return;
       }
 
@@ -328,13 +328,13 @@ function UnlockControl({
         setBrokerUrl(null);
         setInteractionUrl(null);
         setUnlockError(true);
-        setStatus(data.message ?? "The secure key exchange failed.");
+        setStatus(data.message ?? "Couldn’t unlock Photos. Please try again.");
         return;
       }
 
       if (interactiveAttempt.current.active) return;
       setInteractionUrl(null);
-      setStatus("Opening the one-time encrypted handoff…");
+      setStatus("Unlocking your photos…");
       void consumeRequest(request).catch((error) => {
         pending.current.delete(data.transactionId!);
         handoffInFlight.current = false;

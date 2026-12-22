@@ -17,7 +17,6 @@ function parseBody(input: unknown) {
   if (
     typeof value.name !== "string" ||
     typeof value.username !== "string" ||
-    typeof value.defaultEncrypt !== "boolean" ||
     !isValidProfileImage(value.image)
   ) return null;
   const name = value.name.trim();
@@ -26,7 +25,6 @@ function parseBody(input: unknown) {
   return {
     name,
     username,
-    defaultEncrypt: value.defaultEncrypt,
     image: value.image,
   };
 }
@@ -75,7 +73,6 @@ export async function PUT(request: Request) {
   }
 
   const preferenceUpdate: Record<string, unknown> = {
-    $set: { defaultEncrypt: body.defaultEncrypt },
     $setOnInsert: { onboarded: true },
   };
   if (usernameChanged && current.username) {
@@ -94,7 +91,6 @@ export async function PUT(request: Request) {
     metadata: {
       usernameChanged,
       avatarChanged: current.image !== body.image,
-      defaultEncrypt: body.defaultEncrypt,
     },
   }).catch(() => undefined);
 

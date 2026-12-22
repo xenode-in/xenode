@@ -66,7 +66,7 @@ export function PasswordChangeDialog({
       setNewPassword("");
       setConfirm("");
       onStatus(
-        "Sign-in password changed. Your Vault password is unchanged.",
+        "Sign-in password changed. Your Vault password is still the same.",
         false,
       );
     } catch (cause) {
@@ -106,9 +106,8 @@ export function PasswordChangeDialog({
           <DialogHeader>
             <DialogTitle>Change your password</DialogTitle>
             <DialogDescription>
-              This changes the sign-in password for {email}. Use a password
-              different from your Vault password; your encryption keys are
-              unchanged.
+              This is the password you sign in with as {email}. Pick one that’s
+              different from your Vault password, with at least 12 characters.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={change}>
@@ -156,7 +155,7 @@ export function PasswordChangeDialog({
                   setRevokeOtherSessions(event.target.checked)
                 }
               />
-              Sign out other Accounts, Drive, and Photos sessions
+              Sign me out on other devices
             </label>
             {error ? (
               <p className="text-sm text-destructive" role="alert">

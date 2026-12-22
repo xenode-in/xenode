@@ -31,10 +31,11 @@ const nextConfig: NextConfig = {
       .filter((value): value is string => Boolean(value))
       .map((value) => new URL(value).origin);
     const connectSrc = ["'self'", accountsOrigin, socketOrigin, ...new Set(storageOrigins)].join(" ");
+    // Remote images are profile pictures only, from the same hosts Drive allows.
     return [{
       source: "/((?!auth/logout/cleanup).*)",
       headers: [
-        { key: "Content-Security-Policy", value: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src ${accountsOrigin}; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; font-src 'self' data:; connect-src ${connectSrc}; worker-src 'self' blob:` },
+        { key: "Content-Security-Policy", value: `default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; frame-src ${accountsOrigin}; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://api.dicebear.com; media-src 'self' blob:; font-src 'self' data:; connect-src ${connectSrc}; worker-src 'self' blob:` },
         { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         { key: "X-Content-Type-Options", value: "nosniff" }
       ],

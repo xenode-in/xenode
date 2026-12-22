@@ -54,7 +54,7 @@ beforeEach(async () => {
   await act(async () => {
     root.render(
       createElement(SelectionController, null,
-        createElement(Timeline, { spaceId: "space_personal_owner", query: "", onOpen() {} })),
+        createElement(Timeline, { spaceId: "space_personal_owner", query: "", onAdd() {}, onOpen() {} })),
     );
   });
   await settle();

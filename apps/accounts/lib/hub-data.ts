@@ -1,5 +1,4 @@
 import {
-  AccountProfile,
   AuditEvent,
   connectDatabase,
   getDatabase,
@@ -58,10 +57,7 @@ function userFilter(accountId: string) {
 
 export async function loadProfile(accountId: string) {
   await connectDatabase();
-  const [user, preferences] = await Promise.all([
-    getDatabase().collection<UserRow>("user").findOne(userFilter(accountId)),
-    AccountProfile.findOne({ accountId }).lean(),
-  ]);
+  const user = await getDatabase().collection<UserRow>("user").findOne(userFilter(accountId));
   return {
     name: user?.name ?? "",
     email: user?.email ?? "",
@@ -69,7 +65,6 @@ export async function loadProfile(accountId: string) {
     displayUsername: user?.displayUsername ?? user?.username ?? "",
     image: user?.image ?? null,
     emailVerified: user?.emailVerified === true,
-    defaultEncrypt: preferences?.defaultEncrypt !== false,
     createdAt: user?.createdAt?.toISOString() ?? null,
   };
 }

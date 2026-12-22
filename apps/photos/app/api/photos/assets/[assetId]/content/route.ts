@@ -97,10 +97,10 @@ export async function GET(
         }),
     }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
+    console.error("[photos] asset access failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json(
       {
-        error:
-          error instanceof Error ? error.message : "Could not load photo",
+        error: "Could not load photo",
       },
       { status: 500 },
     );

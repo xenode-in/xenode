@@ -2,19 +2,14 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ImagePlus, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, ImagePlus, Loader2, RefreshCw, ShieldCheck, UserRound } from "lucide-react";
 import {
   Avatar,
   AvatarImage,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Input,
   Label,
-  Switch,
+  Section,
 } from "@xenode/ui";
 import {
   generateAvatarBatch,
@@ -29,7 +24,6 @@ type Profile = {
   displayUsername: string;
   image: string | null;
   emailVerified: boolean;
-  defaultEncrypt: boolean;
   createdAt: string | null;
 };
 
@@ -60,19 +54,21 @@ async function resizeImage(file: File): Promise<string> {
   return value;
 }
 
-export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
+export function ProfileForm({
+  initialProfile,
+  initialAvatars,
+}: {
+  initialProfile: Profile;
+  /** Made on the server, so the first render matches in the browser. */
+  initialAvatars: GeneratedAvatar[];
+}) {
   const router = useRouter();
   const uploadRef = useRef<HTMLInputElement>(null);
-  const [avatars, setAvatars] = useState<GeneratedAvatar[]>(() =>
-    generateAvatarBatch(),
-  );
+  const [avatars, setAvatars] = useState(initialAvatars);
   const [name, setName] = useState(initialProfile.name);
   const [username, setUsername] = useState(initialProfile.username);
   const [image, setImage] = useState(
     initialProfile.image ?? avatars[0]?.url ?? "",
-  );
-  const [defaultEncrypt, setDefaultEncrypt] = useState(
-    initialProfile.defaultEncrypt,
   );
   const [status, setStatus] = useState("");
   const [error, setError] = useState(false);
@@ -112,7 +108,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
       method: "PUT",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, username, image, defaultEncrypt }),
+      body: JSON.stringify({ name, username, image }),
     });
     const payload = (await response.json().catch(() => null)) as {
       error?: string;
@@ -123,22 +119,16 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
       setStatus(payload?.error ?? "Could not update your profile.");
       return;
     }
-    setStatus("Profile updated.");
+    setStatus("Your changes are saved.");
     router.refresh();
   }
 
   return (
-    <form className="grid gap-6 lg:grid-cols-[340px_1fr]" onSubmit={save}>
-      <Card className="h-fit bg-card/80 backdrop-blur">
-        <CardHeader>
-          <CardTitle>Your picture</CardTitle>
-          <CardDescription>
-            Pick a Lorelei avatar or attach your own image.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+    <form className="grid items-start gap-6 lg:grid-cols-[340px_1fr]" onSubmit={save}>
+      <Section title="Picture" icon={ImagePlus}>
+        <div className="space-y-5">
           <div className="flex items-center gap-4">
-            <Avatar className="size-24 border-4 border-background shadow-xl">
+            <Avatar className="size-20 border border-border">
               <AvatarImage src={image} alt={`${name || "Profile"} avatar`} />
             </Avatar>
             <div className="space-y-2">
@@ -159,7 +149,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
                 onChange={(event) => void upload(event.target.files?.[0])}
               />
               <p className="text-xs text-muted-foreground">
-                Cropped to a private 256 px preview.
+                PNG, JPG or WebP
               </p>
             </div>
           </div>
@@ -168,7 +158,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
               <button
                 key={avatar.id}
                 type="button"
-                aria-label="Choose this Lorelei avatar"
+                aria-label="Choose this picture"
                 aria-pressed={image === avatar.url}
                 className={`relative overflow-hidden rounded-xl border-2 transition hover:-translate-y-0.5 ${
                   image === avatar.url
@@ -189,21 +179,15 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
           </div>
           <Button type="button" variant="ghost" className="w-full" onClick={shuffle}>
             <RefreshCw />
-            Shuffle avatars
+            Show me others
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
 
-      <Card className="bg-card/80 backdrop-blur">
-        <CardHeader>
-          <CardTitle>Personal details</CardTitle>
-          <CardDescription>
-            This identity appears across Xenode products.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
+      <Section title="Your details" icon={UserRound}>
+        <div className="space-y-5">
           <div className="grid gap-2">
-            <Label htmlFor="name">Display name</Label>
+            <Label htmlFor="name">Name</Label>
             <Input
               id="name"
               value={name}
@@ -220,36 +204,23 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
               value={username}
               minLength={3}
               maxLength={30}
-              pattern="[A-Za-z0-9_.]+"
+              pattern="[A-Za-z0-9_]+"
               autoCapitalize="none"
               autoComplete="username"
               onChange={(event) => setUsername(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Letters, numbers, underscores, and periods.
+              3 to 30 letters, numbers or underscores.
             </p>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="email">Verified email</Label>
+            <Label htmlFor="email">Email</Label>
             <div className="relative">
               <Input id="email" value={initialProfile.email} disabled />
               {initialProfile.emailVerified ? (
                 <ShieldCheck className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-emerald-600" />
               ) : null}
             </div>
-          </div>
-          <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
-            <div>
-              <Label htmlFor="default-encrypt">Encrypt new content</Label>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Keep encryption enabled by default in Xenode products.
-              </p>
-            </div>
-            <Switch
-              id="default-encrypt"
-              checked={defaultEncrypt}
-              onCheckedChange={setDefaultEncrypt}
-            />
           </div>
           {status ? (
             <p
@@ -261,10 +232,10 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
           ) : null}
           <Button className="w-full sm:w-auto" disabled={busy || !image} type="submit">
             {busy ? <Loader2 className="animate-spin" /> : null}
-            {busy ? "Saving…" : "Save profile"}
+            {busy ? "Saving…" : "Save changes"}
           </Button>
-        </CardContent>
-      </Card>
+        </div>
+      </Section>
     </form>
   );
 }

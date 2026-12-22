@@ -10,9 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   toast,
 } from "@xenode/ui";
 import { PhotoGrid } from "./PhotoGrid";
+import { SelectionBar } from "./SelectionBar";
 import { usePhotoSelection } from "./SelectionController";
 import { changePhotoAssets, usePhotoPages } from "./usePhotoPages";
 
@@ -58,32 +60,19 @@ export function TrashView({ spaceId }: { spaceId: string }) {
 
   return (
     <div>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
-        <p className="text-sm text-muted-foreground">
-          Items in trash still count toward storage and are deleted permanently
-          after 30 days.
-        </p>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="rounded-full"
-            disabled={!selected.length || busy}
-            onClick={() => void apply("restore")}
-          >
-            <RotateCcw className="size-4" />
-            Restore
-          </Button>
-          <Button
-            variant="destructive"
-            className="rounded-full"
-            disabled={!selected.length || busy}
-            onClick={() => setConfirming(true)}
-          >
-            <Trash2 className="size-4" />
-            Delete forever
-          </Button>
-        </div>
-      </div>
+      <SelectionBar count={selected.length} onClear={() => selection.clear()}>
+        <Button variant="ghost" disabled={busy} onClick={() => void apply("restore")}>
+          <RotateCcw /> Restore
+        </Button>
+        <Button
+          variant="ghost"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+        >
+          <Trash2 /> Delete forever
+        </Button>
+      </SelectionBar>
 
       {!loaded ? (
         <div className="grid min-h-[45vh] place-items-center">
@@ -95,7 +84,7 @@ export function TrashView({ spaceId }: { spaceId: string }) {
             <p className="font-medium">{error}</p>
             <Button
               variant="outline"
-              className="mt-4 rounded-full"
+              className="mt-4"
               onClick={() => void load(null)}
             >
               <RefreshCw className="size-4" />
@@ -104,12 +93,12 @@ export function TrashView({ spaceId }: { spaceId: string }) {
           </div>
         </div>
       ) : !items.length ? (
-        <div className="grid min-h-[45vh] place-items-center rounded-3xl border border-dashed border-border text-center">
-          <div>
-            <Trash2 className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-3 font-medium">Trash is empty</p>
-          </div>
-        </div>
+        <EmptyState
+          icon={Trash2}
+          title="Trash is empty"
+          description="Photos you delete stay here for 30 days, so you can bring them back."
+          className="min-h-[52vh]"
+        />
       ) : (
         <>
           <PhotoGrid
@@ -126,7 +115,6 @@ export function TrashView({ spaceId }: { spaceId: string }) {
             <div className="flex justify-center pb-8 pt-2">
               <Button
                 variant="outline"
-                className="rounded-full px-6"
                 onClick={() => void load(cursor)}
               >
                 <RefreshCw className="size-4" />
@@ -144,8 +132,7 @@ export function TrashView({ spaceId }: { spaceId: string }) {
               Delete {selected.length === 1 ? "1 item" : `${selected.length} items`} permanently?
             </DialogTitle>
             <DialogDescription>
-              The encrypted originals and previews are erased from storage. This
-              cannot be undone.
+              This can’t be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

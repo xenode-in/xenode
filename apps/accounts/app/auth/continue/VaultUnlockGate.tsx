@@ -6,7 +6,8 @@ import { VAULT_CLIENT_HEADERS } from "@/lib/vault-protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Check,
+  Eye,
+  EyeOff,
   Laptop,
   Loader2,
   LockKeyhole,
@@ -61,10 +62,10 @@ export function VaultUnlockGate({
           credentials: "include",
           cache: "no-store",
         });
-        if (!response.ok) throw new Error("Your Vault could not be loaded.");
+        if (!response.ok) throw new Error("Couldn’t load your account. Please try again.");
         const data = (await response.json()) as VaultResponse;
         if (!data.vault || data.accountId !== accountId) {
-          throw new Error("Your encrypted Vault is not ready.");
+          throw new Error("Your account isn’t fully set up yet.");
         }
         if (data.vault.passwordMode !== "separate") {
           setPhase("migration");
@@ -84,7 +85,7 @@ export function VaultUnlockGate({
         setError(
           cause instanceof Error
             ? cause.message
-            : "This browser could not unlock your Vault.",
+            : "Couldn’t unlock your files. Please try again.",
         );
         setPhase("password");
       }
@@ -94,7 +95,7 @@ export function VaultUnlockGate({
   async function unlock(event: React.FormEvent) {
     event.preventDefault();
     if (password.length < 12) {
-      setError("Enter your local Vault password.");
+      setError("Enter your Vault password (at least 12 characters).");
       return;
     }
     setPhase("unlocking");
@@ -104,7 +105,7 @@ export function VaultUnlockGate({
       await confirmVaultUnlock("password");
       continueToProduct();
     } catch {
-      setError("That password could not unlock this Vault. Please try again.");
+      setError("That Vault password isn’t right. Please try again.");
       setPhase("password");
     }
   }
@@ -122,25 +123,24 @@ export function VaultUnlockGate({
             <LockKeyhole size={27} />
           )}
         </div>
-        <p className="eyebrow">Secure Vault</p>
-        <h1>{checking ? "Checking this browser" : "Unlock your Vault"}</h1>
+        <h1>{checking ? "One moment…" : "Unlock your files"}</h1>
         <p className="lede">
           {checking
-            ? "Looking for a trusted-device key before opening the requested Xenode product."
-            : `You signed in as ${accountLabel}. Authentication is complete, but your encrypted files stay locked until this browser unlocks the Vault.`}
+            ? "Checking whether this browser is remembered."
+            : `You’re signed in as ${accountLabel}. Enter your Vault password to open your files and photos.`}
         </p>
 
         {checking ? (
           <div className="vault-unlock-checking" role="status">
             <span className="vault-unlock-pulse" />
-            Checking for a trusted browser key…
+            Checking this browser…
           </div>
         ) : phase === "migration" || phase === "recovery" ? (
           <VaultPasswordForm migrating={phase === "migration"} initialRecovery={phase === "recovery"} onComplete={continueToProduct} />
         ) : (
           <form className="form" onSubmit={(event) => void unlock(event)}>
             <div className="field">
-              <label htmlFor="vault-unlock-password">Vault password (local only)</label>
+              <label htmlFor="vault-unlock-password">Vault password</label>
               <div className="input-affix">
                 <input
                   id="vault-unlock-password"
@@ -159,7 +159,7 @@ export function VaultUnlockGate({
                   aria-label={showPassword ? "Hide password" : "Show password"}
                   onClick={() => setShowPassword((shown) => !shown)}
                 >
-                  {showPassword ? <Check size={17} /> : <LockKeyhole size={17} />}
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
             </div>
@@ -172,11 +172,11 @@ export function VaultUnlockGate({
               />
               <span>
                 <strong className="vault-unlock-trust-title">
-                  Trust this browser for 30 days
+                  Remember this browser for 30 days
                 </strong>
                 <small>
-                  Unlock silently after future Google or GitHub sign-ins on
-                  this browser. Do not use this on a shared device.
+                  Drive and Photos open without asking again. Leave this off on
+                  a shared device.
                 </small>
               </span>
             </label>
@@ -185,7 +185,7 @@ export function VaultUnlockGate({
               {busy ? (
                 <>
                   <Loader2 className="onb-spin" size={17} />
-                  Unlocking locally…
+                  Unlocking…
                 </>
               ) : (
                 <>
@@ -195,7 +195,7 @@ export function VaultUnlockGate({
               )}
             </button>
             <button className="button button-secondary" type="button" disabled={busy} onClick={() => { setError(""); setPhase("recovery"); }}>
-              Recover with my recovery phrase
+              Forgot your Vault password?
             </button>
           </form>
         )}
@@ -208,10 +208,7 @@ export function VaultUnlockGate({
 
         <div className="vault-unlock-footnote">
           <Laptop size={15} />
-          <span>
-            OAuth identifies you. Your password or trusted-device key unlocks
-            encryption locally.
-          </span>
+          <span>Your Vault password never leaves this device. We can’t see it.</span>
         </div>
         {!checking ? (
           <Link className="back-link" href="/logout">

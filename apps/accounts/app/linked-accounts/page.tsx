@@ -1,3 +1,5 @@
+import { listExternalAccountsForUser } from "@xenode/database";
+import { PageHeader } from "@xenode/ui";
 import { AccountShell } from "@/components/AccountShell";
 import { LinkedAccounts } from "@/components/LinkedAccounts";
 import { requireUnlockedAccountsPageSession } from "@/lib/session";
@@ -26,17 +28,15 @@ export default async function LinkedAccountsPage() {
     }));
   return (
     <AccountShell user={session.user}>
-      <main className="page">
-        <p className="eyebrow">Sign-in methods</p>
-        <h1>Linked accounts</h1>
-        <p className="lede">Use verified Google and GitHub identities to sign in. OAuth authenticates you; it never becomes an encryption key.</p>
-        <LinkedAccounts
-          configured={{ google: googleConfigured, github: githubConfigured }}
-          hasCredential={hasCredential}
-          initialAccounts={accounts}
-        />
-      </main>
+      <PageHeader
+        title="Sign-in methods"
+        description="Sign in faster with an account you already have. Google and GitHub can’t see or open your files."
+      />
+      <LinkedAccounts
+        configured={{ google: googleConfigured, github: githubConfigured }}
+        hasCredential={hasCredential}
+        initialAccounts={accounts}
+      />
     </AccountShell>
   );
 }
-import { listExternalAccountsForUser } from "@xenode/database";

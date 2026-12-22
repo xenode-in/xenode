@@ -10,9 +10,9 @@ type Mode = "signin" | "signup";
 type SocialProvider = "google" | "github";
 
 const TAGLINES = [
-  "One identity for Drive, Photos, and every Xenode product.",
-  "End-to-end encrypted. Not even we can read your files.",
-  "Host-only product sessions — revoke any device, anytime.",
+  "One account for Drive and Photos.",
+  "Only you can open your files. Not even we can.",
+  "See every device you’re signed in on, and sign out any of them.",
 ];
 
 function EyeIcon({ off }: { off: boolean }) {
@@ -299,8 +299,8 @@ export default function LoginPage() {
           </h1>
           <p className="auth-sub">
             {isSignin
-              ? "Continue with Google, GitHub, or your Xenode credentials."
-              : "One Xenode Account for Drive, Photos, and everything else. Your username is separate from your encryption keys."}
+              ? "Sign in with your email or username."
+              : "One account for Drive and Photos."}
           </p>
 
           {(providers.google || providers.github) && (

@@ -17,7 +17,7 @@ export default function VaultPage() {
   const [state, setState] = useState<VaultState | null>(null);
   const [password, setPassword] = useState("");
   const [recoverySecret, setRecoverySecret] = useState("");
-  const [status, setStatus] = useState("Loading Vault status…");
+  const [status, setStatus] = useState("Loading…");
   const [busy, setBusy] = useState(false);
   const creation = useRef<{ kit: Awaited<ReturnType<typeof generateRecoveryMnemonic>>; attempt?: VaultBootstrapAttempt } | null>(null);
   // Where to send the user after first-run vault setup (the OIDC handshake they
@@ -39,7 +39,7 @@ export default function VaultPage() {
       })
       .then((value) => {
         setState(value);
-        setStatus(value.vault ? "Vault v2 is active." : "Create your Vault v2.");
+        setStatus(value.vault ? "" : "Choose a password that will unlock your files.");
       })
       .catch((error: unknown) => {
         setStatus(error instanceof Error ? error.message : "Could not load Vault.");
@@ -52,7 +52,7 @@ export default function VaultPage() {
       return;
     }
     setBusy(true);
-    setStatus("Generating account keys locally…");
+    setStatus("Creating your encryption keys on this device…");
     try {
       creation.current ??= { kit: await generateRecoveryMnemonic() };
       const pending = creation.current;
@@ -68,7 +68,7 @@ export default function VaultPage() {
       creation.current = null;
       setState({ accountId: state.accountId, vault });
       setRecoverySecret(recoveryPhrase);
-      setStatus("Vault v2 created. Save your 12-word recovery phrase now.");
+      setStatus("Your Vault is ready. Save your 12-word recovery phrase now.");
       setPassword("");
       try {
         sessionStorage.removeItem("xenode-vault-pw");
@@ -85,12 +85,10 @@ export default function VaultPage() {
   return (
     <main className="page page-narrow">
       <a href="/security" className="back-link">← Security</a>
-      <p className="eyebrow" style={{ marginTop: 20 }}>Encrypted Vault</p>
-      <h1>Your keys, sealed in this browser</h1>
+      <h1 style={{ marginTop: 20, fontSize: 24 }}>Vault password</h1>
       <p className="lede">
-        Account Root Keys and sharing private keys are generated and wrapped in
-        this browser. Accounts stores ciphertext envelopes only — never your
-        plaintext keys.
+        This password unlocks your files. It never leaves your device, so we
+        can’t see it or reset it for you.
       </p>
       {status ? (
         <p className="status" role="status" style={{ marginTop: 24 }}>
@@ -121,7 +119,7 @@ export default function VaultPage() {
               />
             </div>
             <button className="button" type="submit" disabled={busy}>
-              {busy ? "Creating…" : "Create Vault v2"}
+              {busy ? "Creating…" : "Create Vault"}
             </button>
           </form>
         </section>

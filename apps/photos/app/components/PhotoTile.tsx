@@ -50,7 +50,7 @@ export function PhotoTile({
       ref={tile}
       data-asset-id={asset.id}
       className={cn(
-        "group relative isolate size-full overflow-hidden rounded-xl border bg-transparent transition duration-300 hover:-translate-y-0.5 hover:shadow-lg",
+        "group relative isolate size-full overflow-hidden rounded-lg border bg-transparent transition duration-300",
         checked
           ? "border-primary ring-2 ring-primary/60 ring-offset-2 ring-offset-background"
           : "border-border/50",
@@ -79,9 +79,9 @@ export function PhotoTile({
               <Play className="size-5 fill-current" />
             </span>
           ) : previewRequested && !previewUrl ? (
-            <Loader2 className="size-5 animate-spin" />
+            <Loader2 className="size-5 animate-spin text-muted-foreground" />
           ) : previewUrl ? null : (
-            <ImageIcon className="size-9" strokeWidth={1.4} />
+            <ImageIcon className="size-9 text-muted-foreground" strokeWidth={1.4} />
           )}
         </span>
         <span className="absolute inset-x-0 bottom-0 translate-y-2 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-3 pb-3 pt-12 text-white opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
@@ -103,10 +103,10 @@ export function PhotoTile({
         type="button"
         onClick={() => selection.toggle(asset.id)}
         className={cn(
-          "absolute left-2 top-2 z-10 grid size-7 place-items-center rounded-full border text-white shadow-sm backdrop-blur-md transition",
+          "absolute left-2 top-2 z-10 grid size-7 place-items-center rounded-full border shadow-sm backdrop-blur-md transition",
           checked
-            ? "border-primary bg-primary opacity-100"
-            : "border-white/70 bg-black/25 opacity-0 hover:bg-black/45 group-hover:opacity-100",
+            ? "border-primary bg-primary text-primary-foreground opacity-100"
+            : "border-white/70 bg-black/25 text-white opacity-0 hover:bg-black/45 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100",
         )}
         aria-label={`Select ${asset.mediaType} from ${date.toLocaleDateString()}`}
         aria-pressed={checked}

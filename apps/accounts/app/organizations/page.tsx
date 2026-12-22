@@ -1,6 +1,9 @@
 import { getServerProductOrigin } from "@xenode/config";
+import { Building2, ExternalLink } from "lucide-react";
+import { Badge, Button, EmptyState, PageHeader } from "@xenode/ui";
 import { AccountShell } from "@/components/AccountShell";
 import { loadOrganizations } from "@/lib/hub-data";
+import { connectedDateLabel } from "@/lib/presentation";
 import { requireUnlockedAccountsPageSession } from "@/lib/session";
 
 export default async function OrganizationsPage() {
@@ -9,21 +12,48 @@ export default async function OrganizationsPage() {
   const driveOrigin = getServerProductOrigin("drive");
   return (
     <AccountShell user={session.user}>
-      <main className="page">
-        <p className="eyebrow">Workspaces</p>
-        <h1>Organizations</h1>
-        <p className="lede">Your personal identity remains independent of every organization. Membership changes never claim or replace your personal account.</p>
-        <section className="grid grid-2" style={{ marginTop: 32 }}>
-          {organizations.length ? organizations.map((organization) => (
-            <article className="card" key={organization.id}>
-              <div className="button-row" style={{ justifyContent: "space-between" }}><h2>{organization.name}</h2><span className="badge">{organization.role}</span></div>
-              <p className="muted">{organization.slug ? `@${organization.slug}` : "Private organization"}</p>
-              <p className="fine-print">{organization.joinedAt ? `Joined ${new Date(organization.joinedAt).toLocaleDateString("en-IN")}` : "Active membership"}</p>
-              <a className="button button-secondary" href={`${driveOrigin}/dashboard/org?org=${encodeURIComponent(organization.id)}`} style={{ display: "inline-block", textDecoration: "none" }}>Open in Drive</a>
-            </article>
-          )) : <div className="empty" style={{ gridColumn: "1 / -1" }}>You are not a member of an organization. Your personal Space remains available in Drive and Photos.</div>}
-        </section>
-      </main>
+      <PageHeader
+        title="Organizations"
+        description="Teams you share files with. Your personal files stay separate and private."
+      />
+      {organizations.length ? (
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+          {organizations.map((organization) => (
+            <li key={organization.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Building2 className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <span className="truncate">{organization.name}</span>
+                  <Badge variant="secondary" className="capitalize">{organization.role}</Badge>
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {organization.joinedAt
+                    ? `Joined ${connectedDateLabel(organization.joinedAt)}`
+                    : "Member"}
+                </p>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <a href={`${driveOrigin}/dashboard/org?org=${encodeURIComponent(organization.id)}`}>
+                  Open in Drive <ExternalLink />
+                </a>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState
+          icon={Building2}
+          title="You’re not in an organization yet"
+          description="Create one in Drive to share files with your team, or accept an invitation."
+          action={
+            <Button variant="outline" asChild>
+              <a href={`${driveOrigin}/dashboard/organizations`}>Go to organizations in Drive</a>
+            </Button>
+          }
+        />
+      )}
     </AccountShell>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { Album, ArrowRight, FolderPlus, Images, Loader2 } from "lucide-react";
-import { Button } from "@xenode/ui";
+import { Album, FolderPlus, Images, Loader2 } from "lucide-react";
+import { Button, EmptyState } from "@xenode/ui";
 import { usePhotoThumbnail } from "./PhotoTile";
 
 export type AlbumSummary = {
@@ -16,6 +16,7 @@ export function AlbumsList({
   names,
   query,
   onOpen,
+  onBrowse,
   hasMore,
   loadingMore,
   onLoadMore,
@@ -25,6 +26,8 @@ export function AlbumsList({
   names: Record<string, string>;
   query: string;
   onOpen(album: AlbumSummary): void;
+  /** Go to the timeline, where albums are made. */
+  onBrowse(): void;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore(): void;
@@ -39,7 +42,6 @@ export function AlbumsList({
     <div className="flex justify-center pb-8 pt-6">
       <Button
         variant="outline"
-        className="rounded-full px-6"
         disabled={loadingMore}
         onClick={onLoadMore}
       >
@@ -49,35 +51,44 @@ export function AlbumsList({
     </div>
   ) : null;
 
-  if (!albums.length && !hasMore) return <EmptyAlbums />;
+  if (!albums.length && loadingMore) {
+    return (
+      <div className="grid min-h-[45vh] place-items-center">
+        <Loader2 className="size-7 animate-spin text-primary" />
+      </div>
+    );
+  }
+  if (!albums.length && !hasMore) {
+    return (
+      <EmptyState
+        icon={FolderPlus}
+        title="No albums yet"
+        description="Select some photos, then choose “Add to album”. They stay in your library too."
+        action={<Button onClick={onBrowse}>Choose photos</Button>}
+        className="min-h-[52vh]"
+      />
+    );
+  }
   if (!filtered.length) {
     return (
-      <div className="grid min-h-[45vh] place-items-center text-center">
-        <div>
-          <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-muted">
-            <Album className="size-7 text-muted-foreground" />
-          </div>
-          <h2 className="text-lg font-semibold">No matching albums</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {hasMore
-              ? "No match among the albums loaded so far."
-              : "Try another search."}
-          </p>
-          {more}
-        </div>
-      </div>
+      <EmptyState
+        icon={Album}
+        title="Nothing found"
+        description={hasMore ? "Nothing in the albums loaded so far." : "Try another name."}
+        action={more}
+      />
     );
   }
 
   return (
     <>
-      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
         {filtered.map((album, index) => (
           <button
             key={album.albumId}
             type="button"
             onClick={() => onOpen(album)}
-            className="group overflow-hidden rounded-2xl border border-border/60 bg-card text-left transition duration-300 hover:-translate-y-1 hover:border-primary/25 hover:shadow-xl"
+            className="group overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <div
               className="relative aspect-[4/3] overflow-hidden"
@@ -86,21 +97,14 @@ export function AlbumsList({
               }}
             >
               <AlbumCover assetId={album.coverPhotoAssetId} />
-              <span className="absolute bottom-3 right-3 rounded-full bg-black/35 px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-md">
-                {album.photoAssetCount}{" "}
-                {album.photoAssetCount === 1 ? "item" : "items"}
-              </span>
             </div>
-            <div className="flex items-center gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">
-                  {names[album.albumId] ?? "Encrypted album"}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  Private album
-                </p>
-              </div>
-              <ArrowRight className="size-4 text-muted-foreground transition group-hover:translate-x-1 group-hover:text-primary" />
+            <div className="p-3">
+              <p className="truncate text-sm font-medium">
+                {names[album.albumId] ?? "Locked album"}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {album.photoAssetCount} {album.photoAssetCount === 1 ? "item" : "items"}
+              </p>
             </div>
           </button>
         ))}
@@ -128,28 +132,5 @@ function AlbumCover({ assetId }: { assetId?: string }) {
         <Images className="size-12" strokeWidth={1.3} />
       </div>
     </>
-  );
-}
-
-function EmptyAlbums() {
-  return (
-    <div className="relative grid min-h-[58vh] place-items-center overflow-hidden rounded-3xl border border-dashed border-border bg-gradient-to-b from-primary/[0.035] to-transparent px-6 text-center">
-      <div className="max-w-md">
-        <div className="mx-auto mb-6 grid size-24 place-items-center rounded-[2rem] border border-primary/10 bg-primary/[0.06] text-primary">
-          <FolderPlus className="size-10" />
-        </div>
-        <h2 className="text-2xl font-semibold tracking-tight">
-          Group your favorite moments
-        </h2>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
-          Select photos from your timeline, then create an encrypted album.
-          Photos stay in your library.
-        </p>
-        <Button variant="outline" className="mt-6 rounded-full" disabled>
-          <Album className="size-4" />
-          Select photos to create an album
-        </Button>
-      </div>
-    </div>
   );
 }

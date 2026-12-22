@@ -1,18 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   ChevronDown,
-  Clock3,
   HardDrive,
   Laptop,
   Loader2,
   Monitor,
-  MoreVertical,
   Smartphone,
   Tablet,
 } from "lucide-react";
@@ -30,6 +26,8 @@ import {
   Badge,
   Button,
   Card,
+  EmptyState,
+  PageHeader,
 } from "@xenode/ui";
 import type {
   AccountDevice,
@@ -51,7 +49,7 @@ function formatDate(value: string) {
 }
 
 function DeviceIcon({ kind }: { kind: DeviceKind }) {
-  const className = "size-8";
+  const className = "size-5";
   if (kind === "mobile") return <Smartphone className={className} />;
   if (kind === "tablet") return <Tablet className={className} />;
   if (kind === "desktop") return <Monitor className={className} />;
@@ -87,10 +85,10 @@ function DeviceCard({
   ];
 
   return (
-    <Card className="gap-0 overflow-hidden rounded-2xl border-border/80 py-0 shadow-none">
+    <Card className="gap-0 overflow-hidden rounded-xl border-border/80 py-0 shadow-none">
       <div className="grid md:grid-cols-[220px_1fr]">
-        <div className="flex gap-4 border-b border-border/70 bg-muted/30 p-5 md:min-h-48 md:flex-col md:border-r md:border-b-0 md:p-6">
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm md:size-20">
+        <div className="flex gap-4 border-b border-border/70 bg-muted/30 p-5 md:flex-col md:border-r md:border-b-0 md:p-6">
+          <div className="flex size-12 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground shadow-sm">
             <DeviceIcon kind={device.kind} />
           </div>
           <div className="min-w-0">
@@ -109,7 +107,7 @@ function DeviceCard({
                 </Badge>
               ))}
               {!activeProducts.length ? (
-                <Badge variant="outline">Accounts only</Badge>
+                <Badge variant="outline">Account only</Badge>
               ) : null}
             </div>
           </div>
@@ -122,7 +120,7 @@ function DeviceCard({
                 <h3 className="text-base font-semibold">{device.platform}</h3>
                 {device.isCurrent ? (
                   <Badge className="gap-1 bg-primary/12 text-primary hover:bg-primary/12">
-                    <Check /> Current device
+                    <Check /> This device
                   </Badge>
                 ) : device.isActive ? (
                   <Badge
@@ -132,11 +130,11 @@ function DeviceCard({
                     Active
                   </Badge>
                 ) : (
-                  <Badge variant="outline">Expired</Badge>
+                  <Badge variant="outline">Signed out</Badge>
                 )}
               </div>
               <p className="mt-2 text-sm text-muted-foreground">
-                Last activity {formatDate(device.lastActiveAt)}
+                Last used {formatDate(device.lastActiveAt)}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 Signed in {formatDate(device.createdAt)}
@@ -147,11 +145,11 @@ function DeviceCard({
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
-                    variant="ghost"
-                    size="icon"
+                    variant="outline"
+                    size="sm"
                     aria-label={`Sign out ${device.title}`}
                   >
-                    <MoreVertical />
+                    Sign out
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
@@ -163,9 +161,8 @@ function DeviceCard({
                       Sign out this device?
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      This ends its Xenode Accounts session and revokes its
-                      active Drive and Photos access. Files and encrypted data
-                      are not deleted.
+                      It loses access to your account, Drive and Photos right
+                      away. Nothing is deleted.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
@@ -192,10 +189,8 @@ function DeviceCard({
             >
               <span>
                 {device.productAccess.length
-                  ? `${device.productAccess.length} product ${
-                      device.productAccess.length === 1 ? "session" : "sessions"
-                    }`
-                  : "No product sessions"}
+                  ? `Apps used on this device (${device.productAccess.length})`
+                  : "No apps used"}
               </span>
               <ChevronDown
                 className={`size-4 text-muted-foreground transition-transform ${
@@ -228,11 +223,11 @@ function DeviceCard({
                                 : "border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                             }
                           >
-                            {access.revokedAt ? "Revoked" : "Active"}
+                            {access.revokedAt ? "Signed out" : "Active"}
                           </Badge>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          Authorized {formatDate(access.authenticatedAt)}
+                          Opened {formatDate(access.authenticatedAt)}
                         </p>
                       </div>
                       {/* Ends only this product's access; the browser stays signed in to Accounts. */}
@@ -254,8 +249,7 @@ function DeviceCard({
                   ))
                 ) : (
                   <p className="py-4 text-sm text-muted-foreground">
-                    This browser is signed into Accounts but has not opened
-                    Drive or Photos.
+                    This device hasn’t opened Drive or Photos.
                   </p>
                 )}
               </div>
@@ -359,38 +353,17 @@ export function DevicesList({
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <Link
-        href="/security"
-        className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        Security
-      </Link>
-
-      <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold tracking-[0.14em] text-primary uppercase">
-            Account security
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
-            Your devices
-          </h1>
-          <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-            Browsers signed into your Xenode account are shown once. Drive and
-            Photos access is grouped inside the device that authorized it.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 rounded-full border bg-card px-3.5 py-2 text-sm text-muted-foreground shadow-sm">
-          <Clock3 className="size-4" />
-          {activeDevices.length} active{" "}
-          {activeDevices.length === 1 ? "device" : "devices"}
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Devices"
+        description={`You’re signed in on ${activeDevices.length} ${
+          activeDevices.length === 1 ? "device" : "devices"
+        }. Sign out any you don’t recognize.`}
+      />
 
       {error ? (
         <div
-          className="mt-6 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive"
+          className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm text-destructive"
           role="alert"
         >
           <AlertTriangle className="size-4" />
@@ -398,7 +371,7 @@ export function DevicesList({
         </div>
       ) : null}
 
-      <section className="mt-8 space-y-4" aria-label="Signed-in devices">
+      <section className="space-y-4" aria-label="Signed-in devices">
         {activeDevices.length ? (
           activeDevices.map((device) => (
             <DeviceCard
@@ -411,20 +384,16 @@ export function DevicesList({
             />
           ))
         ) : (
-          <Card className="items-center rounded-2xl px-6 py-12 text-center shadow-none">
-            <Laptop className="size-9 text-muted-foreground" />
-            <div>
-              <h2 className="font-semibold">No devices to show</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Your active browser sessions will appear here.
-              </p>
-            </div>
-          </Card>
+          <EmptyState
+            icon={Laptop}
+            title="No devices to show"
+            description="Browsers you sign in with will appear here."
+          />
         )}
       </section>
 
       {recentDevices.length ? (
-        <section className="mt-6" aria-label="Recent signed-out devices">
+        <section aria-label="Recent signed-out devices">
           <button
             type="button"
             className="flex w-full items-center justify-between gap-4 rounded-xl border bg-card px-5 py-4 text-left transition hover:bg-muted/45"
@@ -433,7 +402,7 @@ export function DevicesList({
           >
             <span>
               <span className="block text-sm font-semibold">
-                Recent signed-out devices
+                Signed-out devices
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">
                 {recentDevices.length} from the last 28 days
@@ -462,12 +431,12 @@ export function DevicesList({
         </section>
       ) : null}
 
-      <section className="mt-10 flex flex-col gap-4 rounded-2xl border border-destructive/20 bg-destructive/[0.035] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
+      <section className="flex flex-col gap-4 rounded-xl border border-destructive/20 bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-semibold">Don&apos;t recognize a device?</h2>
-          <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-            Sign out everywhere to revoke every browser, trusted-browser Vault
-            envelope, and active product session—including this one.
+          <h2 className="text-sm font-medium text-destructive">Sign out everywhere</h2>
+          <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
+            Signs you out on every device, including this one. Your files are
+            safe. Change your password too if someone else got in.
           </p>
         </div>
         <AlertDialog>
@@ -483,8 +452,8 @@ export function DevicesList({
               </AlertDialogMedia>
               <AlertDialogTitle>Sign out every device?</AlertDialogTitle>
               <AlertDialogDescription>
-                You will need to unlock your encrypted Vault again when you
-                return. This does not delete any files.
+                You’ll need to sign in and enter your Vault password again.
+                Nothing is deleted.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

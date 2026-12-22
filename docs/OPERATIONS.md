@@ -171,8 +171,9 @@ failure traces are written under Drive's ignored `test-results/` directory.
 This fixture requires a freshly authenticated synthetic identity and does not
 replace live R2, renderer, passkey hardware, revocation or scheduler checks.
 For a new verified synthetic account with no Vault, also set
-`BROWSER_TEST_ONBOARD=1`; the fixture completes the six onboarding steps using
-the configured default pool and saves its synthetic recovery PDF in the ignored
+`BROWSER_TEST_ONBOARD=1`; the fixture completes onboarding. The storage step is
+skipped when only one pool is enabled; otherwise name the pool in
+`BROWSER_TEST_REGION`. The fixture saves its synthetic recovery PDF in the ignored
 test output directory. The local journey checks phone-width layouts at 375 px.
 
 For schema changes, start from a clean database in this migration series. In
@@ -194,6 +195,13 @@ is performed automatically by onboarding or application startup.
 Better Auth 1.7 changed its account identity and OAuth provider schemas. Accounts
 created by earlier development builds are not backfilled; reset the disposable
 database and sign up again after upgrading.
+
+Drive will not start without Redis. `npm run dev:redis` runs a small Redis in
+Docker that saves nothing to disk (`docker-compose.redis.yaml`); any Redis on
+`REDIS_URL` works too. Drive also refuses to start without Razorpay keys, and
+Drive and Photos without a complete R2 configuration. Placeholders are enough
+to open the apps, but uploads need real R2 credentials followed by
+`npm run seed:storage-buckets --workspace @xenode/drive`.
 
 ## Private ciphertext downloads
 

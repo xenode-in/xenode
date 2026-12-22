@@ -5,6 +5,11 @@ later authenticated Accounts sign-in. It is separate from Better Auth's login
 session, its optional trusted second-factor browser, and passkey/PRF unlock.
 Their expiry and revocation rules remain independent.
 
+The opt-in, unticked by default, is offered during onboarding, when unlocking
+after sign-in, and on the key-handoff page that Drive and Photos open. All
+three use the same enrollment endpoint; a refused enrollment never blocks the
+unlock itself.
+
 Browser device wraps now last 30 days from creation. Both bootstrap and
 `POST /api/vault/devices` require the shared crypto-core policy: the account,
 active device type, initial key version, valid ciphertext/IV, browser algorithm,

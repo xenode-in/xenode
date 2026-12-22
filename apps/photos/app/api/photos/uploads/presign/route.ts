@@ -128,10 +128,10 @@ export async function POST(request: Request) {
       bucketId: storage.bucket._id.toString(),
     });
   } catch (error) {
+    console.error("[photos] upload preparation failed:", error instanceof Error ? error.message : "unknown error");
     return Response.json(
       {
-        error:
-          error instanceof Error ? error.message : "Could not prepare upload",
+        error: "Uploads aren’t available right now. Please try again later.",
       },
       { status: 500 },
     );

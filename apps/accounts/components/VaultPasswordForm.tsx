@@ -61,9 +61,9 @@ export function VaultPasswordForm({
     <form className="form" onSubmit={(event) => void submit(event)}>
       <p className="lede">
         {migrating
-          ? "Your Vault previously used your sign-in password. Choose a different Vault password now. Your existing keys and files will be preserved."
-          : "Change the password that opens your Vault locally. Your sign-in password will stay the same."}{" "}
-        Your Vault password and recovery phrase never leave this browser.
+          ? "Your Vault used your sign-in password until now. Choose a different password for it. Your files stay as they are."
+          : "Your sign-in password stays the same."}{" "}
+        Your recovery phrase never leaves this browser either.
       </p>
       <fieldset disabled={busy || saved} className="contents">
         <label className="checkbox-row">
@@ -144,11 +144,11 @@ export function VaultPasswordForm({
       ) : null}
       <button className="button button-block" disabled={busy}>
         {busy
-          ? "Rewrapping locally…"
+          ? "Saving…"
           : saved
             ? "Continue"
             : migrating
-              ? "Separate Vault password and continue"
+              ? "Save and continue"
               : "Change Vault password"}
       </button>
     </form>

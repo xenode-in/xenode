@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
 /**
  * PATCH /api/me — the few profile fields Drive still writes itself
- * (onboarding name, encrypt-by-default). Everything else — password, email,
+ * (onboarding name). Everything else — password, email,
  * 2FA, avatar, devices — is managed at the Accounts hub.
  */
 export async function PATCH(request: NextRequest) {
@@ -24,7 +24,6 @@ export async function PATCH(request: NextRequest) {
     const session = await requireAuth(request);
     const body = (await request.json().catch(() => ({}))) as {
       name?: unknown;
-      encryptByDefault?: unknown;
       onboarded?: unknown;
       image?: unknown;
     };
@@ -36,9 +35,6 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Invalid name" }, { status: 400 });
       }
       update.name = name;
-    }
-    if (typeof body.encryptByDefault === "boolean") {
-      update.encryptByDefault = body.encryptByDefault;
     }
     if (body.onboarded === true) {
       update.onboarded = true;

@@ -8,7 +8,6 @@ export interface IUser extends Document {
   createdAt: Date;
   updatedAt: Date;
   onboarded: boolean;
-  encryptByDefault: boolean;
   
   // Extra fields for zero-knowledge recovery & session invalidation
   authVerifier?: string;
@@ -32,7 +31,6 @@ const UserSchema = new Schema<IUser>(
     emailVerified: { type: Boolean, default: false },
     image: { type: String },
     onboarded: { type: Boolean, default: false },
-    encryptByDefault: { type: Boolean, default: false },
     
     authVerifier: { type: String },
     authSalt: { type: String },

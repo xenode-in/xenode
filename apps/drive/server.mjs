@@ -40,7 +40,7 @@ const ticketRedis = new Redis(redisUrl, {
   commandTimeout: 2_000,
 });
 ticketRedis.on("error", (error) => {
-  console.warn("[realtime] Redis ticket-store error", error.message);
+  console.warn("[realtime] Redis ticket-store error", error.message || error.code);
 });
 
 const ticketStore = {
@@ -80,7 +80,7 @@ const realtime = attachRealtimeServer(httpServer, {
 const subscriber = new Redis(redisUrl, { maxRetriesPerRequest: null });
 // Without the event stream, revocations cannot reach sockets: drop them all.
 subscriber.on("error", (error) => {
-  console.warn("[realtime] Redis subscriber error", error.message);
+  console.warn("[realtime] Redis subscriber error", error.message || error.code);
   realtime.io.disconnectSockets(true);
 });
 subscriber.on("end", () => {

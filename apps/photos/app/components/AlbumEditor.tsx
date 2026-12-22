@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
+  toast,
 } from "@xenode/ui";
 import { sealAlbumName } from "@/lib/album-name";
 import { usePhotosMetadataKey } from "./PhotosKeyAccess";
@@ -34,7 +35,7 @@ export function AlbumEditor({
 
   async function create() {
     if (!metadataKey) {
-      setStatus("Unlock Photos to create an album.");
+      setStatus("Unlock Photos first.");
       return;
     }
     setSaving(true);
@@ -57,9 +58,10 @@ export function AlbumEditor({
         error?: string;
       };
       setStatus(
-        response.ok ? "Album created." : payload.error ?? "Album failed.",
+        response.ok ? "" : payload.error ?? "Couldn’t create the album. Please try again.",
       );
       if (response.ok) {
+        toast.success("Album created");
         setName("");
         setOpen(false);
         onCreated();
@@ -73,21 +75,20 @@ export function AlbumEditor({
     <>
       <Button
         type="button"
-        variant="outline"
-        className="rounded-full"
+        variant="ghost"
         onClick={() => setOpen(true)}
       >
-        <FolderPlus className="size-4" />
-        Add to album
+        <FolderPlus />
+        <span className="max-sm:sr-only">Add to album</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Create encrypted album</DialogTitle>
+            <DialogTitle>New album</DialogTitle>
             <DialogDescription>
-              Organize {selectedIds.length} selected{" "}
-              {selectedIds.length === 1 ? "photo" : "photos"} without moving
-              the encrypted originals.
+              With {selectedIds.length} selected{" "}
+              {selectedIds.length === 1 ? "photo" : "photos"}. They stay in your
+              library too.
             </DialogDescription>
           </DialogHeader>
           <Input

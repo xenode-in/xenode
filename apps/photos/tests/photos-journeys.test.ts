@@ -113,7 +113,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root.render(createElement(PhotosApp)));
+  await act(async () => root.render(createElement(PhotosApp, { user: { name: "Test User", email: "test@example.com", image: null } })));
   await settle();
 });
 
@@ -164,7 +164,7 @@ describe("Photos product journeys", () => {
     await click("Albums");
     expect(host.textContent).toContain("2 items");
     const card = [...document.querySelectorAll("button")].find((element) =>
-      element.textContent?.includes("Encrypted album"),
+      element.textContent?.includes("2 items"),
     );
     await act(async () => card!.click());
     await settle();

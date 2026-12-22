@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="Xenode Photos">
+  <defs>
+    <linearGradient id="a" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff8a00"/><stop offset="1" stop-color="#ffbe00"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00c8ec"/><stop offset="1" stop-color="#2f5bff"/></linearGradient>
+    <clipPath id="c"><path d="M10 80a6 6 0 0 1-5-9.300L31 32a7 7 0 0 1 11.600 0L70 71a6 6 0 0 1-5 9Z"/></clipPath>
+  </defs>
+  <circle cx="72" cy="22" r="11" fill="#ff4d6a"/>
+  <path d="M42 80a5 5 0 0 1-4.200-7.700L59 41a6 6 0 0 1 10 0l21.500 31.300A5 5 0 0 1 86 80Z" fill="url(#a)"/>
+  <path d="M10 80a6 6 0 0 1-5-9.300L31 32a7 7 0 0 1 11.600 0L70 71a6 6 0 0 1-5 9Z" fill="url(#b)"/>
+  <path clip-path="url(#c)" d="M42 80a5 5 0 0 1-4.200-7.700L59 41a6 6 0 0 1 10 0l21.500 31.300A5 5 0 0 1 86 80Z" fill="#8b30ff"/>
+</svg>

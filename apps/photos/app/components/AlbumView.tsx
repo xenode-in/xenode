@@ -5,10 +5,9 @@ import {
   ArrowLeft,
   Image as ImageIcon,
   Loader2,
-  LockKeyhole,
   RefreshCw,
 } from "lucide-react";
-import { Button } from "@xenode/ui";
+import { Button, EmptyState } from "@xenode/ui";
 import type { AlbumSummary } from "./AlbumsList";
 import { PhotoGrid } from "./PhotoGrid";
 import type { TimelineAsset } from "./Timeline";
@@ -38,24 +37,18 @@ export function AlbumView({
 
   return (
     <section>
-      <div className="mb-7 flex items-center gap-3">
+      <div className="mb-6 flex items-center gap-2">
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          className="rounded-full"
           onClick={onBack}
           aria-label="Back to albums"
         >
           <ArrowLeft />
         </Button>
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-semibold tracking-tight">
-              {name ?? "Encrypted album"}
-            </h2>
-            <LockKeyhole className="size-4 text-muted-foreground" />
-          </div>
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-semibold">{name ?? "Locked album"}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {album.photoAssetCount}{" "}
             {album.photoAssetCount === 1 ? "item" : "items"}
@@ -73,7 +66,7 @@ export function AlbumView({
             <p className="font-medium">{error}</p>
             <Button
               variant="outline"
-              className="mt-4 rounded-full"
+              className="mt-4"
               onClick={() => void load(null)}
             >
               <RefreshCw className="size-4" />
@@ -82,12 +75,11 @@ export function AlbumView({
           </div>
         </div>
       ) : !items.length && !cursor ? (
-        <div className="grid min-h-[45vh] place-items-center rounded-3xl border border-dashed border-border text-center">
-          <div>
-            <ImageIcon className="mx-auto size-8 text-muted-foreground" />
-            <p className="mt-3 font-medium">This album is empty</p>
-          </div>
-        </div>
+        <EmptyState
+          icon={ImageIcon}
+          title="This album is empty"
+          description="Its photos may be in the trash."
+        />
       ) : (
         <>
           <PhotoGrid
@@ -104,7 +96,6 @@ export function AlbumView({
             <div className="flex justify-center pb-8 pt-2">
               <Button
                 variant="outline"
-                className="rounded-full px-6"
                 onClick={() => void load(cursor)}
               >
                 <RefreshCw className="size-4" />

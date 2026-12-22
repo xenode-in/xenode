@@ -799,3 +799,13 @@ Razorpay test-mode keys were copied into the local env (from the v1 project) and
 - Account deletion is self-service in Accounts and shares one implementation with the admin route; it now covers photos, albums and album links, and refuses while a plan would keep charging ([29](29-accounts-sensitive-actions.md), [42](42-photos-lifecycle.md)).
 - Removed the unreachable organization "coming soon" page and its undefined Integrations entry, the iOS upload debug overlay, and the unused pending-handoff store. Invoices print `INVOICE_SELLER_ADDRESS`.
 - Open: plan changes for UPI AutoPay subscribers still need a product decision (0ZBB).
+
+## 0ZBG — One interface for Accounts, Photos and Drive
+
+- `@xenode/ui` now holds the shared `AppShell` (sidebar, product switcher, theme and account menus, phone menu), `PageHeader`, `Section` and `EmptyState`, modelled on Drive's dashboard. Accounts and Photos use them instead of their own shells; both share Drive's tokens in light and dark.
+- Every Accounts page, the first-run setup, the unlock-after-sign-in page and the key-handoff page were rewritten in plain words. `window.prompt` is gone. Wrong Vault passwords and recovery phrases now get a specific message, and the handoff tab closes itself after delivery. The cryptographic flow is unchanged.
+- The 30-day browser trust opt-in is also offered on the handoff page ([43](43-vault-device-trust.md)). Onboarding skips the storage step when there is only one pool.
+- Photos: drag and drop, upload progress visible on phones, partial failures reported as failures, a selection bar that stays in reach, and select buttons that work on touch and keyboard. Its CSP allows the same profile-picture hosts as Drive, and 500 responses no longer carry internal error text.
+- Removed the "encrypt by default" preference from Accounts and Drive: it had no effect, because content is always encrypted.
+- Added `npm run dev:redis`. The local browser journey was updated and passes for a new and a returning account, including a wrong password and a remembered browser.
+- Not verified: real uploads and downloads, email delivery, OAuth and payments, which need live credentials; passkeys on real hardware.

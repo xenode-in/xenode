@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { Libre_Baskerville } from "next/font/google";
 import { ThemeProvider, Toaster } from "@xenode/ui";
 import "./globals.css";
 
@@ -10,8 +11,17 @@ const suisseIntl = localFont({
   display: "swap",
 });
 
+const libreBaskerville = Libre_Baskerville({
+  weight: "400",
+  style: "italic",
+  subsets: ["latin"],
+  variable: "--font-brand",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Xenode Photos",
+  icons: { icon: "/xenode-photos-logo.svg" },
   description: "Private, end-to-end encrypted photos",
 };
 
@@ -19,7 +29,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
-        className={`${suisseIntl.variable} font-sans antialiased`}
+        className={`${suisseIntl.variable} ${libreBaskerville.variable} font-sans antialiased`}
       >
         <ThemeProvider>
           {children}

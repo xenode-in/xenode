@@ -111,8 +111,7 @@ export function SecureUnlockOverlay({
 
         <p className="mx-auto mt-5 flex max-w-md items-center justify-center gap-2 text-center text-xs leading-5 text-muted-foreground">
           <LockKeyhole className="size-3.5 shrink-0" />
-          Your account root key stays inside Xenode Accounts. Only a one-time
-          encrypted product key is delivered.
+          Only you can unlock this. Xenode never sees your password or your keys.
         </p>
       </div>
     </div>

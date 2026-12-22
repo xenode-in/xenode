@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CheckCircle2, Loader2, Upload } from "lucide-react";
-import { Button } from "@xenode/ui";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { CheckCircle2, CircleAlert, ImagePlus, Loader2, Upload, X } from "lucide-react";
+import { Button, Progress } from "@xenode/ui";
 import { useProductCrypto } from "@xenode/crypto-react";
 import { PhotosUploadPolicy } from "@xenode/photos";
 import {
@@ -22,10 +22,17 @@ import { usePhotosMetadataKey } from "./PhotosKeyAccess";
 const MAX_WEB_UPLOAD_BYTES = 250 * 1024 * 1024;
 const sizeOf = (body: ArrayBuffer | Blob) => body instanceof Blob ? body.size : body.byteLength;
 
+export interface UploadHandle {
+  /** Opens the file picker. */
+  choose(): void;
+}
+
 export function UploadController({
+  ref,
   spaceId,
   onUploaded,
 }: {
+  ref?: Ref<UploadHandle>;
   spaceId: string;
   onUploaded(): void;
 }) {
@@ -34,10 +41,16 @@ export function UploadController({
   const metadataKey = usePhotosMetadataKey(spaceId);
   const [status, setStatus] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [failed, setFailed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  useImperativeHandle(ref, () => ({ choose: () => inputRef.current?.click() }), []);
 
   async function upload(files: File[]) {
     if (!spaceId || files.length === 0) return;
     setUploading(true);
+    setFailed(false);
+    setProgress({ done: 0, total: files.length });
     setStatus(`Preparing ${files.length} ${files.length === 1 ? "item" : "items"}`);
 
     const policy = new PhotosUploadPolicy({
@@ -63,10 +76,10 @@ export function UploadController({
             throw new Error("Invalid photo upload source");
           }
           if (input.size > MAX_WEB_UPLOAD_BYTES) {
-            throw new Error(`${input.name} exceeds the 250 MB web upload limit`);
+            throw new Error(`${input.name} is larger than 250 MB`);
           }
           const preparation = policy.takePreparation(input.id);
-          setStatus(`Optimizing ${input.name}`);
+          setStatus(`Preparing ${input.name}`);
           const derivatives =
             preparation.mediaType === "image"
               ? await createImageDerivatives(input.source)
@@ -184,7 +197,7 @@ export function UploadController({
                   if (response.status === 412) {
                     throw new NonRetryableUploadError("This upload could not be resumed safely. Select the file again to restart.");
                   }
-                  throw new Error(`R2 upload failed (${response.status})`);
+                  throw new Error(`Upload failed (${response.status})`);
                 }
               }),
             );
@@ -245,6 +258,7 @@ export function UploadController({
               );
             }
             completed += 1;
+            setProgress({ done: completed, total: files.length });
             setStatus(`Uploaded ${completed} of ${files.length}`);
             return completedUpload.asset;
           } catch (error) {
@@ -273,48 +287,77 @@ export function UploadController({
       source: file,
     }));
     const results = await Promise.all(inputs.map((input) => engine.enqueue(input)));
-    const failed = results.filter((result) => result.status !== "completed");
+    const failures = results.filter((result) => result.status !== "completed");
     setUploading(false);
-    if (failed.length) {
+    if (inputRef.current) inputRef.current.value = "";
+    // Whatever did upload belongs in the timeline, even if others failed.
+    if (completed) onUploaded();
+    if (failures.length) {
+      setFailed(true);
       setStatus(
-        failed.length === files.length
-          ? failed[0]?.error?.message ?? "Upload failed"
-          : `${completed} uploaded, ${failed.length} failed`,
+        failures.length === files.length
+          ? failures[0]?.error?.message ?? "Upload failed. Please try again."
+          : `${completed} added, ${failures.length} failed`,
       );
       return;
     }
-    setStatus(`${completed} uploaded`);
-    onUploaded();
-    if (inputRef.current) inputRef.current.value = "";
+    setStatus(`${completed} ${completed === 1 ? "item" : "items"} added`);
   }
 
+  function add(files: File[]) {
+    const accepted = files.filter(
+      (file) =>
+        (file.type.startsWith("image/") || file.type.startsWith("video/")) && file.size > 0,
+    );
+    if (!accepted.length) {
+      if (files.length) {
+        setFailed(true);
+        setStatus("Only photos and videos can be added here.");
+      }
+      return;
+    }
+    void upload(accepted);
+  }
+
+  const drop = useRef(add);
+  useEffect(() => {
+    drop.current = uploading ? () => undefined : add;
+  });
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    const over = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(true);
+    };
+    const leave = (event: DragEvent) => {
+      if (!event.relatedTarget) setDragging(false);
+    };
+    const dropped = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(false);
+      drop.current([...(event.dataTransfer?.files ?? [])]);
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", dropped);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", dropped);
+    };
+  }, []);
+
   return (
-    <div className="flex items-center gap-2">
-      {status ? (
-        <span
-          role="status"
-          className="hidden max-w-52 items-center gap-1.5 truncate text-xs text-muted-foreground lg:flex"
-        >
-          {uploading ? (
-            <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-          ) : (
-            <CheckCircle2 className="size-3.5 shrink-0 text-emerald-500" />
-          )}
-          {status}
-        </span>
-      ) : null}
+    <>
       <Button
         type="button"
-        className="rounded-full px-5 shadow-sm shadow-primary/15"
         disabled={uploading || !spaceId}
         onClick={() => inputRef.current?.click()}
       >
-        {uploading ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Upload className="size-4" />
-        )}
-        {uploading ? "Uploading" : "Add photos"}
+        {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+        {uploading ? "Uploading…" : "Add photos"}
       </Button>
       <input
         ref={inputRef}
@@ -322,20 +365,51 @@ export function UploadController({
         multiple
         accept="image/*,video/*"
         className="sr-only"
-        onChange={(event) => {
-          const files = [...(event.target.files ?? [])];
-          const accepted = files.filter(
-            (file) =>
-              (file.type.startsWith("image/") ||
-                file.type.startsWith("video/")) &&
-              file.size > 0,
-          );
-          if (accepted.length !== files.length) {
-            setStatus("Photos accepts non-empty images and videos only");
-          }
-          void upload(accepted);
-        }}
+        tabIndex={-1}
+        aria-label="Choose photos and videos"
+        onChange={(event) => add([...(event.target.files ?? [])])}
       />
-    </div>
+      {dragging ? (
+        <div className="pointer-events-none fixed inset-4 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/50 bg-background/90 backdrop-blur-sm">
+          <p className="flex items-center gap-3 text-lg font-medium">
+            <ImagePlus className="size-6 text-primary" /> Drop to add
+          </p>
+        </div>
+      ) : null}
+      {status ? (
+        <div
+          role="status"
+          className="fixed bottom-20 right-4 z-30 w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-border bg-card p-4 shadow-xl"
+        >
+          <div className="flex items-start gap-3">
+            {uploading ? (
+              <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary" />
+            ) : failed ? (
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-destructive" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+            )}
+            <p className="min-w-0 flex-1 break-words text-sm">{status}</p>
+            {uploading ? null : (
+              <button
+                type="button"
+                aria-label="Dismiss"
+                className="text-muted-foreground hover:text-foreground"
+                onClick={() => setStatus("")}
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+          {uploading && progress.total ? (
+            <Progress
+              className="mt-3"
+              aria-label="Upload progress"
+              value={(progress.done / progress.total) * 100}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }

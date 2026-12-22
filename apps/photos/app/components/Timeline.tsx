@@ -9,7 +9,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
-import { Button, cn } from "@xenode/ui";
+import { Button, EmptyState, cn } from "@xenode/ui";
 import { PhotoGrid } from "./PhotoGrid";
 import { usePhotoPages } from "./usePhotoPages";
 
@@ -37,10 +37,12 @@ export function Timeline({
   spaceId,
   query,
   onOpen,
+  onAdd,
 }: {
   spaceId: string;
   query: string;
   onOpen(asset: TimelineAsset, assets: TimelineAsset[]): void;
+  onAdd(): void;
 }) {
   const [density, setDensity] = useState<"comfortable" | "compact">(
     "comfortable",
@@ -107,7 +109,7 @@ export function Timeline({
           <p className="font-medium">{error}</p>
           <Button
             variant="outline"
-            className="mt-4 rounded-full"
+            className="mt-4"
             onClick={() => void load(null)}
           >
             <RefreshCw className="size-4" />
@@ -119,39 +121,36 @@ export function Timeline({
   }
 
   if (loaded && items.length === 0) {
-    return <EmptyTimeline />;
+    return (
+      <EmptyState
+        icon={Images}
+        title="Add your first photos"
+        description="Drop photos and videos anywhere on this page, or choose them from your device. They’re encrypted before they’re uploaded."
+        action={<Button onClick={onAdd}>Add photos</Button>}
+        className="min-h-[52vh]"
+      />
+    );
   }
 
   if (filtered.length === 0) {
     return (
-      <div className="grid min-h-[45vh] place-items-center text-center">
-        <div>
-          <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-muted">
-            <ImageOff className="size-7 text-muted-foreground" />
-          </div>
-          <h2 className="text-lg font-semibold">No matching photos</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {cursor
-              ? "No match among the photos loaded so far."
-              : "Try a date, month, or media type."}
-          </p>
-          {cursor ? (
-            <Button
-              variant="outline"
-              className="mt-4 rounded-full"
-              disabled={loading}
-              onClick={() => void load(cursor)}
-            >
-              {loading ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <RefreshCw className="size-4" />
-              )}
+      <EmptyState
+        icon={ImageOff}
+        title="Nothing found"
+        description={
+          cursor
+            ? "Nothing in the photos loaded so far. Older ones may match."
+            : "Try a month, a year, “photo” or “video”."
+        }
+        action={
+          cursor ? (
+            <Button variant="outline" disabled={loading} onClick={() => void load(cursor)}>
+              {loading ? <Loader2 className="animate-spin" /> : <RefreshCw />}
               Search older photos
             </Button>
-          ) : null}
-        </div>
-      </div>
+          ) : null
+        }
+      />
     );
   }
 
@@ -174,7 +173,7 @@ export function Timeline({
                 ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground",
             )}
-            aria-label="Comfortable gallery"
+            aria-label="Large tiles"
             aria-pressed={density === "comfortable"}
           >
             <LayoutGrid className="size-4" />
@@ -188,7 +187,7 @@ export function Timeline({
                 ? "bg-card text-foreground shadow-sm"
                 : "text-muted-foreground",
             )}
-            aria-label="Compact gallery"
+            aria-label="Small tiles"
             aria-pressed={density === "compact"}
           >
             <Grid3X3 className="size-4" />
@@ -210,39 +209,13 @@ export function Timeline({
         <div className="flex justify-center pb-8 pt-2">
           <Button
             variant="outline"
-            className="rounded-full px-6"
             onClick={() => void load(cursor)}
           >
             <RefreshCw className="size-4" />
-            Load older memories
+            Load older photos
           </Button>
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function EmptyTimeline() {
-  return (
-    <div className="relative grid min-h-[58vh] place-items-center overflow-hidden rounded-3xl border border-dashed border-border bg-gradient-to-b from-primary/[0.035] to-transparent px-6 text-center">
-      <div className="pointer-events-none absolute left-[12%] top-[18%] size-20 rotate-[-8deg] rounded-2xl border border-primary/10 bg-card/70 shadow-sm" />
-      <div className="pointer-events-none absolute bottom-[16%] right-[13%] size-24 rotate-[7deg] rounded-2xl border border-primary/10 bg-card/70 shadow-sm" />
-      <div className="relative max-w-md">
-        <div className="mx-auto mb-6 grid size-24 place-items-center rounded-[2rem] border border-primary/10 bg-primary/[0.06] text-primary shadow-sm">
-          <Images className="size-10" />
-        </div>
-        <h2 className="text-2xl font-semibold tracking-tight">
-          Your memories belong here
-        </h2>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
-          Add photos and videos to start building a private, end-to-end
-          encrypted timeline.
-        </p>
-        <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-xs text-muted-foreground shadow-sm">
-          <span className="size-2 rounded-full bg-emerald-500" />
-          Protected by your Photos encryption key
-        </div>
-      </div>
     </div>
   );
 }

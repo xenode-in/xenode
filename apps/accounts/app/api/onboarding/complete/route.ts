@@ -27,7 +27,6 @@ export async function POST(request: Request) {
   }
   const body = (await request.json().catch(() => ({}))) as {
     theme?: unknown;
-    defaultEncrypt?: unknown;
     image?: unknown;
     region?: unknown;
     username?: unknown;
@@ -36,8 +35,6 @@ export async function POST(request: Request) {
     body.theme === "light" || body.theme === "dark" || body.theme === "system"
       ? body.theme
       : undefined;
-  const defaultEncrypt =
-    typeof body.defaultEncrypt === "boolean" ? body.defaultEncrypt : undefined;
   const image = isValidProfileImage(body.image) ? body.image : null;
   const region = isStorageRegion(body.region) ? body.region : undefined;
   if (!region || !enabledStorageRegions().includes(region)) {
@@ -73,7 +70,6 @@ export async function POST(request: Request) {
       }
       const set: Record<string, unknown> = { onboarded: true, storageRegion: region };
       if (theme) set.theme = theme;
-      if (defaultEncrypt !== undefined) set.defaultEncrypt = defaultEncrypt;
       await AccountProfile.updateOne(
         { accountId: session.user.id }, { $set: set }, { upsert: true, session: transaction },
       );

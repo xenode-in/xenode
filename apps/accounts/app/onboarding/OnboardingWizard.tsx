@@ -34,11 +34,12 @@ import {
 } from "@/components/onboarding/illustrations";
 
 const TOTAL_STEPS = 6;
+const REGION_STEP = 4;
 
 const REGION_BLURB: Record<StorageRegion, string> = {
-  asia: "The deployment's default storage pool.",
-  us: "An R2 United States jurisdiction bucket.",
-  eu: "An R2 European Union jurisdiction bucket.",
+  asia: "Our standard location. Pick this if you’re not sure.",
+  us: "Your files stay in the United States.",
+  eu: "Your files stay in the European Union.",
 };
 
 const slideVariants = {
@@ -104,7 +105,9 @@ export function OnboardingWizard({
   const themeChoice = (theme as ThemeChoice) ?? "system";
 
   // Storage region — chosen here once and locked for the account.
-  const [region, setRegion] = useState<StorageRegion | "">("");
+  // With a single location there is nothing to choose, so that step is skipped.
+  const onlyRegion = storageRegions.length === 1 ? storageRegions[0] : undefined;
+  const [region, setRegion] = useState<StorageRegion | "">(onlyRegion ?? "");
 
   const [avatars, setAvatars] = useState<GeneratedAvatar[]>([]);
   const [avatarUrl, setAvatarUrl] = useState<string>("");
@@ -140,13 +143,23 @@ export function OnboardingWizard({
 
   function nextStep() {
     setError("");
-    setStep((s) =>
-      Math.min(s === 1 && hasExistingVault ? 3 : s + 1, TOTAL_STEPS),
-    );
+    setStep((s) => {
+      const following = s === 1 && hasExistingVault ? 3 : s + 1;
+      return Math.min(
+        onlyRegion && following === REGION_STEP ? following + 1 : following,
+        TOTAL_STEPS,
+      );
+    });
   }
   function prevStep() {
     setError("");
-    setStep((s) => Math.max(s === 3 && hasExistingVault ? 1 : s - 1, 1));
+    setStep((s) => {
+      const previous = s === 3 && hasExistingVault ? 1 : s - 1;
+      return Math.max(
+        onlyRegion && previous === REGION_STEP ? previous - 1 : previous,
+        1,
+      );
+    });
   }
 
   function handleWelcomeContinue() {
@@ -262,7 +275,6 @@ export function OnboardingWizard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           theme: themeChoice,
-          defaultEncrypt: true,
           image: avatarUrl || undefined,
           region: region || undefined,
           username: usernameChoice || undefined,
@@ -296,12 +308,14 @@ export function OnboardingWizard({
     <main className="onb-shell">
       <div className="onb-card">
         <div className="onb-progress" aria-hidden="true">
-          {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-            <span
-              key={i}
-              className={`onb-pill${step >= i + 1 ? " is-active" : ""}`}
-            />
-          ))}
+          {Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1)
+            .filter((number) => !(onlyRegion && number === REGION_STEP))
+            .map((number) => (
+              <span
+                key={number}
+                className={`onb-pill${step >= number ? " is-active" : ""}`}
+              />
+            ))}
         </div>
 
         <div className="onb-stage">
@@ -319,8 +333,8 @@ export function OnboardingWizard({
                 <p className="eyebrow">Welcome to Xenode</p>
                 <h1>Hi {firstName}, let&rsquo;s set up your account</h1>
                 <p className="lede">
-                  A few quick steps to secure your end-to-end encrypted vault
-                  and make Xenode yours.
+                  First, choose a Vault password. It locks your files and photos
+                  so only you can open them.
                 </p>
                 {!username && (
                   <div className="onb-form">
@@ -379,9 +393,9 @@ export function OnboardingWizard({
                       />
                     </div>
                     <p className="fine-print">
-                      Choose a different password from your sign-in password. It
-                      unlocks your Vault locally and is never sent to Xenode or
-                      your sign-in provider.
+                      Use a different password from the one you sign in with. It
+                      never leaves this device, so we can&rsquo;t see it or reset
+                      it.
                     </p>
                     <label className="checkbox-row">
                       <input
@@ -391,8 +405,10 @@ export function OnboardingWizard({
                           setTrustBrowser(event.target.checked)
                         }
                       />
-                      Trust this browser to unlock for 30 days after later sign-ins. Leave
-                      this unchecked on a shared device.
+                      <span>
+                        Remember this browser for 30 days, so Drive and Photos
+                        open without asking. Leave this off on a shared device.
+                      </span>
                     </label>
                   </div>
                 )}
@@ -418,8 +434,8 @@ export function OnboardingWizard({
                 <p className="eyebrow">Recovery kit</p>
                 <h1>Save your 12-word recovery phrase</h1>
                 <p className="lede">
-                  This recovers your vault if you lose every trusted device and
-                  passkey. Xenode can never see or reset it.
+                  If you forget your Vault password, these words are the only way
+                  back to your files. We can&rsquo;t recover them for you.
                 </p>
                 {kit ? (
                   <>
@@ -435,7 +451,7 @@ export function OnboardingWizard({
                       className="onb-copy-phrase-label"
                       htmlFor="onb-copy-phrase"
                     >
-                      Copy-ready phrase
+                      All 12 words
                     </label>
                     <textarea
                       id="onb-copy-phrase"
@@ -552,10 +568,10 @@ export function OnboardingWizard({
               >
                 <Globe className="onb-art" size={120} strokeWidth={1} />
                 <p className="eyebrow">Storage region</p>
-                <h1>Choose a storage pool</h1>
+                <h1>Where should we keep your files?</h1>
                 <p className="lede">
-                  Choose one of the configured storage pools —
-                  <strong> this can&rsquo;t be changed later</strong>.
+                  Your files are encrypted wherever they are.
+                  <strong> You can&rsquo;t change this later.</strong>
                 </p>
                 <div className="onb-themes onb-regions">
                   {storageRegions.map((value) => (
@@ -662,8 +678,7 @@ export function OnboardingWizard({
                 <p className="eyebrow">All set</p>
                 <h1>You&rsquo;re ready, {firstName}</h1>
                 <p className="lede">
-                  Your encrypted vault will be created on this device and
-                  unlocked automatically across Drive and Photos.
+                  Your files and photos are locked with a key only you hold.
                 </p>
                 <button
                   className="button button-block"

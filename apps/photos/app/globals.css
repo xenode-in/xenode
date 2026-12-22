@@ -12,7 +12,6 @@
 html {
   min-height: 100%;
   background: var(--background);
-  --font-brand: Georgia, "Times New Roman", serif;
   --font-geist-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 }
 
@@ -91,11 +90,9 @@ input {
     linear-gradient(145deg, #a9c68b, #385f43);
 }
 
-@media (prefers-color-scheme: dark) {
-  .photos-grid {
-    opacity: 0.32;
-    background-image:
-      linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
-      linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
-  }
+.dark .photos-grid {
+  opacity: 0.32;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
 }

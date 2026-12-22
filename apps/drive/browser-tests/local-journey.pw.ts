@@ -14,6 +14,7 @@ test('Drive and Photos complete interactive Vault unlock without an opener @loca
     if (!['localhost','127.0.0.1','[::1]'].includes(new URL(origin).hostname)) throw new Error('Local browser journeys require loopback origins');
   }
   await page.setViewportSize({width:375,height:800});
+  page.setDefaultTimeout(20_000);
   await page.goto(`${driveOrigin}/auth/login`);
   await page.getByLabel('Email or username', {exact:true}).fill(email);
   await page.getByLabel('Password', {exact:true}).fill(loginPassword);
@@ -21,7 +22,7 @@ test('Drive and Photos complete interactive Vault unlock without an opener @loca
   if (process.env.BROWSER_TEST_ONBOARD === '1') {
     await page.getByLabel('Create a Vault password', {exact:true}).fill(vaultPassword);
     await page.getByLabel('Confirm Vault password', {exact:true}).fill(vaultPassword);
-    await expect(page.getByRole('checkbox', {name:/Trust this browser to unlock for 30 days/})).not.toBeChecked();
+    await expect(page.getByRole('checkbox', {name:/Remember this browser for 30 days/})).not.toBeChecked();
     await page.getByRole('button', {name:'Get started',exact:true}).click();
     await expect(page.getByRole('heading', {name:'Save your 12-word recovery phrase',exact:true})).toBeVisible();
     await expect(page.getByRole('button', {name:'Continue',exact:true})).toBeDisabled();
@@ -32,14 +33,16 @@ test('Drive and Photos complete interactive Vault unlock without an opener @loca
     await page.getByRole('button', {name:'Continue',exact:true}).click();
     await expect(page.getByRole('heading', {name:'Choose your theme',exact:true})).toBeVisible();
     await page.getByRole('button', {name:'Continue',exact:true}).click();
-    await expect(page.getByRole('heading', {name:'Choose a storage pool',exact:true})).toBeVisible();
-    await page.getByRole('button', {name:"Default storage The deployment's default storage pool.",exact:true}).click();
-    await page.getByRole('button', {name:'Continue',exact:true}).click();
+    if (process.env.BROWSER_TEST_REGION) {
+      await expect(page.getByRole('heading', {name:'Where should we keep your files?',exact:true})).toBeVisible();
+      await page.getByRole('button', {name:process.env.BROWSER_TEST_REGION}).click();
+      await page.getByRole('button', {name:'Continue',exact:true}).click();
+    }
     await expect(page.getByRole('heading', {name:'Pick an avatar',exact:true})).toBeVisible();
     await page.getByRole('button', {name:'Continue',exact:true}).click();
     await page.getByRole('button', {name:'Enter Xenode',exact:true}).click();
   } else {
-    await page.getByLabel('Vault password (local only)', {exact:true}).fill(vaultPassword);
+    await page.getByLabel('Vault password', {exact:true}).fill(vaultPassword);
     await page.getByRole('button', {name:'Unlock and continue',exact:true}).click();
   }
   await page.waitForURL(`${driveOrigin}/dashboard`);
@@ -49,13 +52,17 @@ test('Drive and Photos complete interactive Vault unlock without an opener @loca
   const popup = await popupPromise;
   await popup.getByLabel('Vault password', {exact:true}).fill(vaultPassword);
   expect(await popup.evaluate(() => window.opener)).toBeNull();
-  await popup.getByRole('button', {name:'Unlock Vault',exact:true}).click();
-  await expect(popup.getByRole('status')).toHaveText('Key delivered. Return to Xenode Drive.',{timeout:20_000});
+  await popup.getByLabel('Vault password', {exact:true}).fill('not the right password');
+  await popup.getByRole('button', {name:'Unlock Drive',exact:true}).click();
+  await expect(popup.getByText('That Vault password isn’t right. Please try again.',{exact:true})).toBeVisible({timeout:20_000});
+  await popup.getByLabel('Vault password', {exact:true}).fill(vaultPassword);
+  const popupClosed = popup.waitForEvent('close',{timeout:20_000});
+  await popup.getByRole('button', {name:'Unlock Drive',exact:true}).click();
+  await popupClosed;
   await expect(page.getByRole('heading', {name:'Opening Drive',exact:true})).not.toBeVisible({timeout:10_000});
   await expect(page.getByRole('heading', {name:'Quick Access',exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({path:testInfo.outputPath('drive-unlocked.png')});
-  await popup.close();
 
   await page.goto(`${photosOrigin}/auth/login?next=/library`);
   await page.waitForURL(`${photosOrigin}/library`);
@@ -64,14 +71,26 @@ test('Drive and Photos complete interactive Vault unlock without an opener @loca
   const photosPopup = await photosPopupPromise;
   await photosPopup.getByLabel('Vault password', {exact:true}).fill(vaultPassword);
   expect(await photosPopup.evaluate(() => window.opener)).toBeNull();
-  await photosPopup.getByRole('button', {name:'Unlock Vault',exact:true}).click();
-  await expect(photosPopup.getByRole('status')).toHaveText('Key delivered. Return to Xenode Photos.',{timeout:20_000});
+  await photosPopup.getByRole('checkbox', {name:/Remember this browser for 30 days/}).check();
+  const photosPopupClosed = photosPopup.waitForEvent('close',{timeout:20_000});
+  await photosPopup.getByRole('button', {name:'Unlock Photos',exact:true}).click();
+  await photosPopupClosed;
   await expect(page.getByRole('heading', {name:'Opening Photos',exact:true})).not.toBeVisible({timeout:10_000});
-  await expect(page.getByRole('heading', {name:'Your memories belong here',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Add your first photos',exact:true})).toBeVisible();
+  await page.getByRole('button', {name:'Open menu',exact:true}).click();
   await page.getByRole('button', {name:'Albums',exact:true}).click();
   await expect(page.getByRole('heading', {name:'Albums',exact:true})).toBeVisible();
+  await page.getByRole('button', {name:'Open menu',exact:true}).click();
   await page.getByRole('button', {name:'Trash',exact:true}).click();
   await expect(page.getByRole('heading', {name:'Trash',exact:true})).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({path:testInfo.outputPath('photos-unlocked.png')});
+  // The remembered browser opens the library again without a prompt.
+  await page.reload();
+  await expect(page.getByRole('heading', {name:'Add your first photos',exact:true})).toBeVisible({timeout:20_000});
+  // The unlock overlay covers the page, so this click lands only once it is gone.
+  await page.getByRole('button', {name:'Open menu',exact:true}).click();
+  await page.getByRole('button', {name:'Albums',exact:true}).click();
+  await expect(page.getByText('No albums yet',{exact:true})).toBeVisible();
+  expect(context.pages().filter((open) => open.url().includes('/security/key-handoff'))).toHaveLength(0);
 });

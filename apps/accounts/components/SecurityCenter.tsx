@@ -18,11 +18,6 @@ import {
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -30,10 +25,14 @@ import {
   DialogTitle,
   Input,
   Label,
+  Section,
 } from "@xenode/ui";
+import { connectedDateLabel } from "@/lib/presentation";
 import { authClient } from "@/lib/auth-client";
 import { enrollAccountPasskey } from "@/lib/account-passkeys";
+import { DeleteAccount } from "@/components/security/DeleteAccount";
 import { PasswordChangeDialog } from "@/components/security/PasswordChangeDialog";
+import { PromptDialog, type PromptOptions } from "@/components/security/PromptDialog";
 
 type PasskeyItem = {
   id: string;
@@ -47,12 +46,6 @@ type LegacyPasskey = {
   createdAt: string;
   lastUsedAt: string | null;
 };
-
-function dateLabel(value: string) {
-  return new Intl.DateTimeFormat("en-IN", {
-    dateStyle: "medium",
-  }).format(new Date(value));
-}
 
 export function SecurityCenter({
   accountId,
@@ -72,7 +65,6 @@ export function SecurityCenter({
   const router = useRouter();
   const [passkeys, setPasskeys] = useState<PasskeyItem[]>(initialPasskeys);
   const [legacy, setLegacy] = useState<LegacyPasskey[]>(initialLegacy);
-  const [loadingPasskeys, setLoadingPasskeys] = useState(false);
   const [passkeyOpen, setPasskeyOpen] = useState(false);
   const [passkeyName, setPasskeyName] = useState("My passkey");
   const [passkeyPassword, setPasskeyPassword] = useState("");
@@ -85,6 +77,7 @@ export function SecurityCenter({
   const [twoFactorBusy, setTwoFactorBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState(false);
+  const [prompt, setPrompt] = useState<PromptOptions | null>(null);
 
   const totpSecret = useMemo(() => {
     try {
@@ -107,7 +100,6 @@ export function SecurityCenter({
       setPasskeys(payload.passkeys);
       setLegacy(payload.legacy);
     }
-    setLoadingPasskeys(false);
   }
 
   async function addPasskey(event: React.FormEvent) {
@@ -122,7 +114,7 @@ export function SecurityCenter({
       });
       setPasskeyOpen(false);
       setPasskeyPassword("");
-      setStatus("Passkey added. It can sign in and unlock your Vault.");
+      setStatus("Passkey added. You can now sign in and unlock your files with it.");
       await loadPasskeys();
     } catch (addError) {
       setError(true);
@@ -147,25 +139,33 @@ export function SecurityCenter({
       setStatus("Could not remove that passkey.");
       return;
     }
-    setStatus("Passkey removed.");
+    done("Passkey removed.");
     await loadPasskeys();
   }
 
-  async function renamePasskey(passkey: PasskeyItem) {
-    const name = window.prompt("Name this passkey", passkey.name)?.trim();
-    if (!name || name === passkey.name) return;
-    const result = await authClient.passkey.updatePasskey({
-      id: passkey.id,
-      name: name.slice(0, 64),
-    });
-    if (result.error) {
-      setError(true);
-      setStatus(result.error.message ?? "Could not rename that passkey.");
-      return;
-    }
+  function done(message: string) {
     setError(false);
-    setStatus("Passkey renamed.");
-    await loadPasskeys();
+    setStatus(message);
+  }
+
+  function renamePasskey(passkey: PasskeyItem) {
+    setPrompt({
+      title: "Rename passkey",
+      description: "Pick a name that reminds you which device it’s on.",
+      label: "Name",
+      confirmLabel: "Save",
+      initialValue: passkey.name,
+      maxLength: 64,
+      onSubmit: async (value) => {
+        const name = value.trim();
+        if (name === passkey.name) return null;
+        const result = await authClient.passkey.updatePasskey({ id: passkey.id, name });
+        if (result.error) return result.error.message ?? "Could not rename that passkey.";
+        done("Passkey renamed.");
+        await loadPasskeys();
+        return null;
+      },
+    });
   }
 
   async function removeLegacyPasskey(id: string) {
@@ -173,10 +173,13 @@ export function SecurityCenter({
       `/api/vault/passkeys?credentialId=${encodeURIComponent(id)}`,
       { method: "DELETE", credentials: "include" },
     );
-    if (response.ok) {
-      setStatus("Older Vault passkey removed.");
-      await loadPasskeys();
+    if (!response.ok) {
+      setError(true);
+      setStatus("Could not remove that passkey.");
+      return;
     }
+    done("Passkey removed.");
+    await loadPasskeys();
   }
 
   async function beginTwoFactor(event: React.FormEvent) {
@@ -191,7 +194,7 @@ export function SecurityCenter({
     setTwoFactorBusy(false);
     if (result.error || !result.data || result.data.method !== "totp") {
       setError(true);
-      setStatus(result.error?.message ?? "Could not start authenticator setup.");
+      setStatus(result.error?.message ?? "Could not start the setup.");
       return;
     }
     setTotpUri(result.data.totpURI);
@@ -210,7 +213,7 @@ export function SecurityCenter({
       setStatus(result.error.message ?? "That code is not valid.");
       return;
     }
-    setStatus("Authenticator verification is now enabled.");
+    setStatus("Two-step sign-in is on.");
     setTwoFactorOpen(false);
     setTwoFactorPassword("");
     setTotpUri("");
@@ -218,45 +221,51 @@ export function SecurityCenter({
     router.refresh();
   }
 
-  async function disableTwoFactor() {
-    const password = window.prompt(
-      "Enter your sign-in password to disable authenticator verification.",
-    );
-    if (!password) return;
-    setTwoFactorBusy(true);
-    const result = await authClient.twoFactor.disable({ password });
-    setTwoFactorBusy(false);
-    if (result.error) {
-      setError(true);
-      setStatus(result.error.message ?? "Could not disable verification.");
-      return;
-    }
-    await fetch("/api/account/two-factor/trusted", {
-      method: "DELETE",
-      credentials: "include",
-    }).catch(() => undefined);
-    setStatus("Authenticator verification disabled.");
-    router.refresh();
+  function disableTwoFactor() {
+    setPrompt({
+      title: "Turn off two-step sign-in?",
+      description: "Anyone with your password could then sign in. Enter your sign-in password to continue.",
+      label: "Sign-in password",
+      confirmLabel: "Turn off",
+      password: true,
+      destructive: true,
+      onSubmit: async (password) => {
+        const result = await authClient.twoFactor.disable({ password });
+        if (result.error) return result.error.message ?? "Could not turn it off.";
+        await fetch("/api/account/two-factor/trusted", {
+          method: "DELETE",
+          credentials: "include",
+        }).catch(() => undefined);
+        done("Two-step sign-in is off.");
+        router.refresh();
+        return null;
+      },
+    });
   }
 
-  async function regenerateBackupCodes() {
-    const password = window.prompt(
-      "Enter your sign-in password to replace your backup codes.",
-    );
-    if (!password) return;
-    const result = await authClient.twoFactor.generateBackupCodes({ password });
-    if (result.error || !result.data) {
-      setError(true);
-      setStatus(result.error?.message ?? "Could not replace backup codes.");
-      return;
-    }
-    setBackupCodes(result.data.backupCodes);
-    setTotpUri("");
-    setTwoFactorOpen(true);
+  function regenerateBackupCodes() {
+    setPrompt({
+      title: "Get new backup codes",
+      description: "Your old codes will stop working. Enter your sign-in password to continue.",
+      label: "Sign-in password",
+      confirmLabel: "Get new codes",
+      password: true,
+      onSubmit: async (password) => {
+        const result = await authClient.twoFactor.generateBackupCodes({ password });
+        if (result.error || !result.data) {
+          return result.error?.message ?? "Could not replace your backup codes.";
+        }
+        setBackupCodes(result.data.backupCodes);
+        setTotpUri("");
+        setTwoFactorOpen(true);
+        return null;
+      },
+    });
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {prompt ? <PromptDialog options={prompt} onClose={() => setPrompt(null)} /> : null}
       {status ? (
         <div
           className={`rounded-xl border px-4 py-3 text-sm ${
@@ -270,44 +279,90 @@ export function SecurityCenter({
         </div>
       ) : null}
 
-      <Card className="bg-card/80 backdrop-blur">
-        <CardHeader className="sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <span className="mb-3 grid size-11 place-items-center rounded-xl bg-blue-500/10 text-blue-600">
-              <Fingerprint />
-            </span>
-            <CardTitle>Passkeys</CardTitle>
-            <CardDescription className="mt-2 max-w-xl leading-6">
-              Use your fingerprint, face, device PIN, or security key to sign in
-              and unlock the encrypted Vault.
-            </CardDescription>
+      <Section
+        title="Passwords"
+        icon={LockKeyhole}
+        description="You have two. One signs you in. The other, your Vault password, unlocks your files and never leaves your device."
+      >
+        <div className="divide-y divide-border border-t border-border">
+          <SettingRow title="Sign-in password" description="Used with your email to sign in.">
+            <PasswordChangeDialog
+              accountId={accountId}
+              email={email}
+              hasCredential={hasCredential}
+              onStatus={(message, isError) => {
+                setStatus(message);
+                setError(isError);
+              }}
+            />
+          </SettingRow>
+          <SettingRow
+            title="Vault password"
+            description="Unlocks your encrypted files. We can’t see it or reset it for you."
+          >
+            <Button variant="outline" asChild>
+              <a href="/security/vault">Change password</a>
+            </Button>
+          </SettingRow>
+        </div>
+      </Section>
+
+      <Section
+        title="Two-step sign-in"
+        icon={ShieldCheck}
+        description="After your password, also enter a code from an app on your phone. A stolen password alone won’t be enough."
+        action={
+          <div className="flex items-center gap-3">
+            <Badge variant={twoFactorEnabled ? "default" : "secondary"}>
+              {twoFactorEnabled ? "On" : "Off"}
+            </Badge>
+            {twoFactorEnabled ? (
+              <Button variant="outline" onClick={disableTwoFactor}>Turn off</Button>
+            ) : (
+              <Button onClick={() => setTwoFactorOpen(true)}>Turn on</Button>
+            )}
           </div>
-          <Button onClick={() => setPasskeyOpen(true)}>
-            <Plus />
-            Add passkey
+        }
+      >
+        {twoFactorEnabled ? (
+          <div className="border-t border-border">
+            <SettingRow
+              title="Backup codes"
+              description="Let you sign in if you lose your phone."
+            >
+              <Button variant="outline" onClick={regenerateBackupCodes}>
+                <RefreshCw /> Get new codes
+              </Button>
+            </SettingRow>
+          </div>
+        ) : null}
+      </Section>
+
+      <Section
+        title="Passkeys"
+        icon={Fingerprint}
+        description="Sign in and unlock your files with your fingerprint, face or device PIN. No password to type."
+        action={
+          <Button variant="outline" onClick={() => setPasskeyOpen(true)}>
+            <Plus /> Add passkey
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {loadingPasskeys ? (
-            <p className="text-sm text-muted-foreground">Loading passkeys…</p>
-          ) : passkeys.length ? (
-            passkeys.map((passkey) => (
-              <div
+        }
+      >
+        {passkeys.length || legacy.length ? (
+          <div className="divide-y divide-border border-t border-border">
+            {passkeys.map((passkey) => (
+              <SettingRow
                 key={passkey.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+                title={passkey.name}
+                description={`Added ${connectedDateLabel(passkey.createdAt)}`}
               >
-                <div>
-                  <p className="font-medium">{passkey.name}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Added {dateLabel(passkey.createdAt)} · Sign-in + Vault
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
+                <div className="flex gap-1">
                   <Button
                     variant="ghost"
                     size="sm"
                     disabled={passkeyBusy}
-                    onClick={() => void renamePasskey(passkey)}
+                    aria-label={`Rename ${passkey.name}`}
+                    onClick={() => renamePasskey(passkey)}
                   >
                     Rename
                   </Button>
@@ -315,121 +370,38 @@ export function SecurityCenter({
                     variant="ghost"
                     size="sm"
                     disabled={passkeyBusy}
+                    aria-label={`Remove ${passkey.name}`}
                     onClick={() => void removePasskey(passkey.id)}
                   >
-                    <Trash2 />
-                    Remove
+                    <Trash2 /> Remove
                   </Button>
                 </div>
-              </div>
-            ))
-          ) : (
-            <div className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-              No combined passkeys yet. Your password and recovery phrase remain
-              available.
-            </div>
-          )}
-          {legacy.length ? (
-            <div className="rounded-xl bg-muted/55 p-4">
-              <p className="text-sm font-medium">Older Vault-only passkeys</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Replace these with a combined passkey when convenient.
-              </p>
-              {legacy.map((item) => (
-                <div
-                  key={item.id}
-                  className="mt-3 flex items-center justify-between gap-3"
-                >
-                  <span className="text-sm">{item.name}</span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void removeLegacyPasskey(item.id)}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <Card className="bg-card/80 backdrop-blur">
-        <CardHeader className="sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <span className="mb-3 grid size-11 place-items-center rounded-xl bg-emerald-500/10 text-emerald-600">
-              <ShieldCheck />
-            </span>
-            <div className="flex items-center gap-2">
-              <CardTitle>Authenticator app</CardTitle>
-              <Badge variant={twoFactorEnabled ? "default" : "secondary"}>
-                {twoFactorEnabled ? "Enabled" : "Off"}
-              </Badge>
-            </div>
-            <CardDescription className="mt-2 max-w-xl leading-6">
-              Require a rotating code after password, Google, or GitHub sign-in.
-              Passkeys remain your phishing-resistant shortcut.
-            </CardDescription>
+              </SettingRow>
+            ))}
+            {legacy.map((item) => (
+              <SettingRow
+                key={item.id}
+                title={item.name}
+                description="Older passkey: unlocks files but can’t sign you in"
+              >
+                <Button size="sm" variant="ghost" onClick={() => void removeLegacyPasskey(item.id)}>
+                  <Trash2 /> Remove
+                </Button>
+              </SettingRow>
+            ))}
           </div>
-          {twoFactorEnabled ? (
-            <Button
-              variant="outline"
-              disabled={twoFactorBusy}
-              onClick={() => void disableTwoFactor()}
-            >
-              Disable
-            </Button>
-          ) : (
-            <Button onClick={() => setTwoFactorOpen(true)}>Set up</Button>
-          )}
-        </CardHeader>
-        {twoFactorEnabled ? (
-          <CardContent>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => void regenerateBackupCodes()}
-            >
-              <RefreshCw />
-              Replace backup codes
-            </Button>
-          </CardContent>
         ) : null}
-      </Card>
+      </Section>
 
-      <Card className="bg-card/80 backdrop-blur">
-        <CardHeader className="sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <span className="mb-3 grid size-11 place-items-center rounded-xl bg-violet-500/10 text-violet-600">
-              <LockKeyhole />
-            </span>
-            <CardTitle>Password</CardTitle>
-            <CardDescription className="mt-2 max-w-xl leading-6">
-              Your sign-in password and local Vault password are separate.
-              Changing your sign-in password does not change your encryption keys.
-            </CardDescription>
-          </div>
-          <PasswordChangeDialog
-            accountId={accountId}
-            email={email}
-            hasCredential={hasCredential}
-            onStatus={(message, isError) => {
-              setStatus(message);
-              setError(isError);
-            }}
-          />
-        </CardHeader>
-        <CardContent><Button variant="outline" asChild><a href="/security/vault">Change Vault password</a></Button></CardContent>
-      </Card>
+      <DeleteAccount email={email} />
 
       <Dialog open={passkeyOpen} onOpenChange={setPasskeyOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add a passkey</DialogTitle>
             <DialogDescription>
-              Enter your Vault password so this browser can rewrap the Vault key for
-              the new passkey. The key never leaves this device.
+              Enter your Vault password once, so the passkey can unlock your
+              files too. It stays on this device.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={addPasskey}>
@@ -443,7 +415,7 @@ export function SecurityCenter({
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="passkey-password">Vault password (local only)</Label>
+              <Label htmlFor="passkey-password">Vault password</Label>
               <Input
                 id="passkey-password"
                 type="password"
@@ -479,17 +451,17 @@ export function SecurityCenter({
           <DialogHeader>
             <DialogTitle>
               {totpUri
-                ? "Connect your authenticator"
+                ? "Connect your authenticator app"
                 : backupCodes.length
                   ? "New backup codes"
-                  : "Set up an authenticator"}
+                  : "Turn on two-step sign-in"}
             </DialogTitle>
             <DialogDescription>
               {totpUri
-                ? "Scan the QR code, then enter the current six-digit code."
+                ? "Scan this with an app such as Google Authenticator, save the backup codes, then enter the 6-digit code it shows."
                 : backupCodes.length
-                  ? "Save these codes now. Each code can be used once."
-                  : "Confirm your password before creating the authenticator secret."}
+                  ? "Save these somewhere safe now. Each one works once."
+                  : "First, confirm it’s you."}
             </DialogDescription>
           </DialogHeader>
           {backupCodes.length && !totpUri ? (
@@ -516,7 +488,7 @@ export function SecurityCenter({
               />
               <Button className="w-full" disabled={twoFactorBusy}>
                 {twoFactorBusy ? <Loader2 className="animate-spin" /> : <Check />}
-                Verify and enable
+                Turn on
               </Button>
             </form>
           ) : (
@@ -543,6 +515,26 @@ export function SecurityCenter({
           )}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function SettingRow({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-4 last:pb-0">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">{title}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+      </div>
+      {children}
     </div>
   );
 }

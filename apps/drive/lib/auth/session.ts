@@ -24,7 +24,6 @@ export interface DriveSessionUser {
   emailVerified: boolean;
   image?: string | null;
   onboarded?: boolean;
-  encryptByDefault?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
   [key: string]: unknown;

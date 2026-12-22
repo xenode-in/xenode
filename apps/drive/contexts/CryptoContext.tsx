@@ -212,7 +212,7 @@ function DriveKeyAccess({
   const unlockProductKey = productCrypto.unlock;
   const restoreProductKey = productCrypto.restore;
   const lockProductKey = productCrypto.lock;
-  const [status, setStatus] = useState("Restoring Drive encryption…");
+  const [status, setStatus] = useState("Unlocking your files…");
   const [brokerUrl, setBrokerUrl] = useState<string | null>(null);
   const [interactionUrl, setInteractionUrl] = useState<string | null>(null);
   const [unlockError, setUnlockError] = useState(false);
@@ -239,7 +239,7 @@ function DriveKeyAccess({
         signal, waitForCreation: Boolean(signal),
       });
       if (response.status === 410) {
-        throw new Error("The one-time handoff expired. Please try again.");
+        throw new Error("That took too long. Please try again.");
       }
       const payload = (await response.json().catch(() => ({}))) as {
         error?: string;
@@ -291,7 +291,7 @@ function DriveKeyAccess({
     if (handoffInFlight.current || isUnlocked) return;
     handoffInFlight.current = true;
     setUnlockError(false);
-    setStatus("Verifying this Drive session with Xenode Accounts…");
+    setStatus("Checking your account…");
     try {
       const request = await createProductHandoffRequest({
         accountsOrigin,
@@ -314,13 +314,13 @@ function DriveKeyAccess({
         ...request,
         brokerUrl,
       });
-      setStatus("Securely exchanging a one-time encrypted key…");
+      setStatus("Unlocking your files…");
       setBrokerUrl(brokerUrl);
     } catch (error) {
       handoffInFlight.current = false;
       setUnlockError(true);
       setStatus(
-        error instanceof Error ? error.message : "Could not start handoff.",
+        error instanceof Error ? error.message : "Couldn’t unlock Drive. Please try again.",
       );
     }
   }, [accountId, accountsOrigin, isUnlocked, pending, spaceId]);
@@ -331,7 +331,7 @@ function DriveKeyAccess({
     queueMicrotask(() => {
       if (cancelled) return;
       setCacheState("checking");
-      setStatus("Restoring Drive encryption…");
+      setStatus("Unlocking your files…");
     });
     void restoreProductKey(spaceId)
       .then(async (productRestored) => {
@@ -388,7 +388,7 @@ function DriveKeyAccess({
         target.searchParams.set("mode", "popup");
         setBrokerUrl(null);
         setInteractionUrl(target.toString());
-        setStatus("Confirm the unlock in Xenode Accounts.");
+        setStatus("Enter your Vault password in Xenode Accounts to continue.");
         return;
       }
 
@@ -399,20 +399,20 @@ function DriveKeyAccess({
         setBrokerUrl(null);
         setInteractionUrl(null);
         setUnlockError(true);
-        setStatus(data.message ?? "The secure key exchange failed.");
+        setStatus(data.message ?? "Couldn’t unlock Drive. Please try again.");
         return;
       }
 
       // The interactive attempt owns consumption; do not race its one-use RPC.
       if (interactiveAttempt.current.active) return;
       setInteractionUrl(null);
-      setStatus("Opening the one-time encrypted handoff…");
+      setStatus("Unlocking your files…");
       void consumeRequest(request).catch((error) => {
         pending.current.delete(data.transactionId!);
         handoffInFlight.current = false;
         setBrokerUrl(null);
         setUnlockError(true);
-        setStatus(error instanceof Error ? error.message : "Handoff failed.");
+        setStatus(error instanceof Error ? error.message : "Couldn’t unlock Drive. Please try again.");
       });
     }
 
@@ -437,7 +437,7 @@ function DriveKeyAccess({
     clearSharingKeys();
     clearThumbnailMemoryCache();
     setCacheState("miss");
-    setStatus("Drive encryption is locked.");
+    setStatus("Drive is locked.");
   }, [
     accountId,
     clearSharingKeys,
