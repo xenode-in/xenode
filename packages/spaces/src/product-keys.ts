@@ -93,7 +93,7 @@ export async function putMemberProductKey(
     memberAccountId: input.memberAccountId,
     keyVersion: input.keyVersion,
     formatVersion: 2,
-    algorithm: "RSA-OAEP-256",
+    algorithm: "X25519-MLKEM1024-A256GCM",
     ciphertext: wrappedKey,
     aadVersion: 1,
     status: input.status ?? "active",

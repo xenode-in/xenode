@@ -103,6 +103,7 @@ export default function SharedWithMeDetailPage() {
         const shareKey = await buildShareKey(
           share.recipient.wrappedShareKey,
           privateKey,
+          share.objectId._id,
         );
         const fileId = share.objectId._id;
         const name = await decryptWithShareKey(share.shareEncryptedName, shareKey, {

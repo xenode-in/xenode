@@ -146,7 +146,7 @@ describe("organization lifecycle API", () => {
       spaceId: organizationSpaceId(body.organization.id),
       memberAccountId: "owner_1",
       ciphertext: "wrapped-for-owner",
-      algorithm: "RSA-OAEP-256",
+      algorithm: "X25519-MLKEM1024-A256GCM",
       status: "active",
     })).toBe(1);
     await expect(

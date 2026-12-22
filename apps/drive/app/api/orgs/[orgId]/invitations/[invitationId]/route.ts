@@ -121,7 +121,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 }
 
 /**
- * Stores pending RSA-wrapped Drive keys (`grants`, one per issued version) for
+ * Stores pending sealed Drive keys (`grants`, one per issued version) for
  * an invitee whose account and vault now exist. Ciphertext lives only in
  * SpaceProductKey; the invitation stores readiness.
  */

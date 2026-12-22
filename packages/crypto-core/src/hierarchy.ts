@@ -77,8 +77,23 @@ export async function deriveUploadJournalKey(
   return deriveSpacePurposeKey(productSpaceKey, productId, spaceId, "upload-journal");
 }
 
+/**
+ * Wraps a personal Space's file keys and the owner's copies of link keys.
+ * Metadata and file keys never share a key.
+ */
+export async function deriveFileWrappingKey(
+  productSpaceKey: Uint8Array,
+  productId: string,
+  spaceId: string,
+): Promise<CryptoKey> {
+  return deriveSpacePurposeKey(productSpaceKey, productId, spaceId, "file-key", [
+    "encrypt", "decrypt", "wrapKey", "unwrapKey",
+  ]);
+}
+
 async function deriveSpacePurposeKey(
   productSpaceKey: Uint8Array, productId: string, spaceId: string, purpose: string,
+  usages: KeyUsage[] = ["encrypt", "decrypt"],
 ): Promise<CryptoKey> {
   const salt = new Uint8Array(
     await crypto.subtle.digest(
@@ -93,7 +108,7 @@ async function deriveSpacePurposeKey(
       metadataBytes as BufferSource,
       { name: "AES-GCM", length: 256 },
       false,
-      ["encrypt", "decrypt"],
+      usages,
     );
   } finally {
     metadataBytes.fill(0);

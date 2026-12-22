@@ -9,6 +9,9 @@
     "test": "vitest run",
     "lint": "eslint src tests"
   },
+  "dependencies": {
+    "@xenode/crypto-core": "*"
+  },
   "devDependencies": {
     "@xenode/eslint-config": "*",
     "@xenode/tsconfig": "*",

@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  decodeKemPublicKey,
+  openOwnerShareKey,
+  sealKeyToKemKey,
+  sealOwnerShareKey,
+} from "@xenode/crypto-core";
 import { fromB64, toB64 } from "./utils";
 
 export function bytesToBase64Url(bytes: Uint8Array): string {
@@ -11,31 +17,37 @@ export function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
   return fromB64(padded + "=".repeat((4 - (padded.length % 4)) % 4));
 }
 
+/** The owner's own copy of a link key: symmetric, bound to the link token. */
 export async function encryptShareKeyForOwner(
   shareKeyRaw: Uint8Array,
-  publicKey: CryptoKey,
+  personalKey: CryptoKey,
+  token: string,
 ): Promise<string> {
-  const wrapped = await crypto.subtle.encrypt(
-    { name: "RSA-OAEP" },
-    publicKey,
-    shareKeyRaw.buffer.slice(
-      shareKeyRaw.byteOffset,
-      shareKeyRaw.byteOffset + shareKeyRaw.byteLength,
-    ) as ArrayBuffer,
-  );
-  return toB64(wrapped);
+  return toB64(await sealOwnerShareKey(shareKeyRaw, personalKey, token));
 }
 
 export async function decryptOwnerShareKey(
   ownerEncryptedShareKey: string,
-  privateKey: CryptoKey,
+  personalKey: CryptoKey,
+  token: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const raw = await crypto.subtle.decrypt(
-    { name: "RSA-OAEP" },
-    privateKey,
+  return (await openOwnerShareKey(
     fromB64(ownerEncryptedShareKey),
-  );
-  return new Uint8Array(raw) as Uint8Array<ArrayBuffer>;
+    personalKey,
+    token,
+  )) as Uint8Array<ArrayBuffer>;
+}
+
+/** Seals a share key to another account's published key, bound to the shared file. */
+export function wrapShareKeyForRecipient(
+  shareKeyRaw: Uint8Array,
+  recipientPublicKey: string,
+  fileId: string,
+): Promise<string> {
+  return sealKeyToKemKey(shareKeyRaw, decodeKemPublicKey(recipientPublicKey), {
+    purpose: "share-key",
+    fields: [fileId],
+  });
 }
 
 export async function importShareKey(

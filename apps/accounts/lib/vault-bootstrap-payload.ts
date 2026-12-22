@@ -1,4 +1,4 @@
-import { isActiveBrowserDeviceEnvelope, decodeBase64Url, type CryptoEnvelope, type Argon2idParams } from "@xenode/crypto-core";
+import { decodeKemPublicKey, encodeKemPublicKey, isActiveBrowserDeviceEnvelope, decodeBase64Url, KEM_PRIVATE_KEY_BYTES, type CryptoEnvelope, type Argon2idParams } from "@xenode/crypto-core";
 import { personalSpaceId } from "@xenode/spaces/ids";
 import { isAccountEnvelope, isPasswordEnvelope, isVaultEnvelope } from "./vault-validation";
 
@@ -28,6 +28,12 @@ function sealed(value: unknown, ciphertextBytes?: number): value is CryptoEnvelo
   } catch { return false; }
 }
 
+/** Only the current hybrid suite: an RSA or truncated key is refused. */
+function isSharingPublicKey(value: unknown): value is string {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/u.test(value)) return false;
+  try { return encodeKemPublicKey(decodeKemPublicKey(value)) === value; } catch { return false; }
+}
+
 export function isVaultBootstrapPayload(value: unknown, accountId: string): value is VaultBootstrapPayload {
   if (!value || typeof value !== "object" || !onlyFields(value, ["passwordMode", "passwordEnvelope",
     "recoveryEnvelope", "deviceEnvelopes", "sharingPublicKey", "wrappedSharingPrivateKey", "productEnvelopes"])) return false;
@@ -37,11 +43,10 @@ export function isVaultBootstrapPayload(value: unknown, accountId: string): valu
     !onlyFields(body.passwordEnvelope.kdfParams, ["algorithm", "memoryKiB", "iterations", "parallelism", "salt", "outputLength"]) ||
     !sealed(body.recoveryEnvelope, 48) || !isAccountEnvelope(body.recoveryEnvelope, accountId, "recovery") ||
     body.recoveryEnvelope.keyId !== "ark" || body.recoveryEnvelope.kdfParams !== undefined ||
-    !sealed(body.wrappedSharingPrivateKey) || !isAccountEnvelope(body.wrappedSharingPrivateKey, accountId, "sharing-private-key") ||
+    !sealed(body.wrappedSharingPrivateKey, KEM_PRIVATE_KEY_BYTES + 16) || !isAccountEnvelope(body.wrappedSharingPrivateKey, accountId, "sharing-private-key") ||
     body.wrappedSharingPrivateKey.keyId !== "sharing-private-key" || body.wrappedSharingPrivateKey.kdfParams !== undefined ||
     !Array.isArray(body.deviceEnvelopes) || body.deviceEnvelopes.length > 1 ||
-    !body.deviceEnvelopes.every(envelope => sealed(envelope, 48) && isActiveBrowserDeviceEnvelope(envelope, accountId)) || typeof body.sharingPublicKey !== "string" || body.sharingPublicKey.length < 100 ||
-    body.sharingPublicKey.length > 2000 || !/^[A-Za-z0-9_-]+$/u.test(body.sharingPublicKey) ||
+    !body.deviceEnvelopes.every(envelope => sealed(envelope, 48) && isActiveBrowserDeviceEnvelope(envelope, accountId)) || !isSharingPublicKey(body.sharingPublicKey) ||
     !body.productEnvelopes || typeof body.productEnvelopes !== "object" ||
     !onlyFields(body.productEnvelopes, ["drive", "photos"])) return false;
   const spaceId = personalSpaceId(accountId);

@@ -6,7 +6,7 @@ import mongoose, { Document, Model, Schema } from "mongoose";
  *
  * The comment payload is encrypted client-side with the file's DEK, which
  * every legitimate participant can derive: the owner unwraps `encryptedDEK`
- * (RSA or workspace space key) and share recipients unwrap it through their
+ * (personal or workspace space key) and share recipients unwrap it through their
  * share-key chain. The server stores opaque ciphertext only. The ciphertext
  * is an AES-GCM-encrypted JSON payload `{ body, anchor? }` so even the anchor
  * (sheet/cell reference) stays hidden from the server. This keys comments to

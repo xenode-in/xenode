@@ -40,7 +40,7 @@ interface UseAudioTrackSyncerOpts {
   /** The file's DEK — needed primarily for reference or fallback */
   dek: CryptoKey | null;
   /** Keys needed to decrypt sidecar-specific DEKs */
-  privateKey?: CryptoKey | null;
+  personalKey?: CryptoKey | null;
   metadataKey?: CryptoKey | null;
 }
 
@@ -55,7 +55,7 @@ export function useAudioTrackSyncer({
   videoElement,
   audioTracks,
   dek,
-  privateKey,
+  personalKey,
   metadataKey,
 }: UseAudioTrackSyncerOpts): AudioTrackSyncerState {
   const [activeTrackId, setActiveTrackId] = useState<string | null>(null);
@@ -202,10 +202,10 @@ export function useAudioTrackSyncer({
             spaceKeyVersion: info.spaceKeyVersion,
           });
         } else {
-          if (!info.encryptedDEK || !privateKey) {
+          if (!info.encryptedDEK || !personalKey) {
             throw new Error("Missing decryption key for audio track");
           }
-          sidecarDek = await unwrapUserFileKey(info.encryptedDEK, privateKey, fileId);
+          sidecarDek = await unwrapUserFileKey(info.encryptedDEK, personalKey, fileId);
         }
 
         // 3. Fetch and decrypt all chunks
@@ -245,7 +245,7 @@ export function useAudioTrackSyncer({
         setIsLoading(false);
       }
     },
-    [dek, privateKey, metadataKey, playSynced, workspace, workspaceSpaceKey.rawKeyFor],
+    [dek, personalKey, metadataKey, playSynced, workspace, workspaceSpaceKey.rawKeyFor],
   );
 
   // Public API: select a track by ID (null = use video's native audio)

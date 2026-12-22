@@ -19,16 +19,16 @@ import {
   type FileMetadataPurpose,
   unwrapFileKey,
   unwrapFileKeyForShare,
-  unwrapFileKeyForUser,
+  unwrapPersonalFileKey,
   wrapFileKey,
   wrapFileKeyForShare,
-  wrapFileKeyForUser,
+  wrapPersonalFileKey,
 } from "@xenode/crypto-core";
 import { toB64, fromB64 } from "./utils";
 
 /** Where a new file key is wrapped: the account key (personal) or a Space key version. */
 export type FileKeyTarget =
-  | { wrappedBy: "user"; publicKey: CryptoKey }
+  | { wrappedBy: "user"; personalKey: CryptoKey }
   | { wrappedBy: "space"; rawSpaceKey: Uint8Array; spaceId: string; spaceKeyVersion: number };
 
 export interface WrappedFileKey {
@@ -59,7 +59,7 @@ async function wrapNewFileKey(
   fileId: string,
 ): Promise<WrappedFileKey> {
   if (target.wrappedBy === "user") {
-    return { encryptedDEK: toB64(await wrapFileKeyForUser(fileKey, target.publicKey, { fileId })) };
+    return { encryptedDEK: toB64(await wrapPersonalFileKey(fileKey, target.personalKey, { fileId })) };
   }
   const wrapped = await wrapFileKey(fileKey, await importSpaceKey(target.rawSpaceKey, "wrapKey"), {
     fileId,
@@ -113,11 +113,11 @@ export async function encryptFileRevision(
 /** `extractable` only for callers that re-wrap the key for a share. */
 export function unwrapUserFileKey(
   encryptedDEK: string,
-  privateKey: CryptoKey,
+  personalKey: CryptoKey,
   fileId: string,
   extractable = false,
 ): Promise<CryptoKey> {
-  return unwrapFileKeyForUser(fromB64(encryptedDEK), privateKey, { fileId }, extractable);
+  return unwrapPersonalFileKey(fromB64(encryptedDEK), personalKey, { fileId }, extractable);
 }
 
 export async function unwrapSpaceFileKey(
@@ -153,7 +153,7 @@ export async function unwrapStoredFileKey(
   record: StoredFileKey,
   fileId: string,
   keys: {
-    privateKey?: CryptoKey | null;
+    personalKey?: CryptoKey | null;
     rawSpaceKeyFor?: (version: number | null | undefined) => Promise<Uint8Array | null>;
   },
   extractable = false,
@@ -172,8 +172,8 @@ export async function unwrapStoredFileKey(
       extractable,
     );
   }
-  if (!keys.privateKey) throw new Error("Vault locked");
-  return unwrapUserFileKey(record.encryptedDEK, keys.privateKey, fileId, extractable);
+  if (!keys.personalKey) throw new Error("Vault locked");
+  return unwrapUserFileKey(record.encryptedDEK, keys.personalKey, fileId, extractable);
 }
 
 /** A share key wraps each shared file's key bound to that file. */

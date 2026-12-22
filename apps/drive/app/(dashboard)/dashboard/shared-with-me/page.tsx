@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { useCrypto } from "@/contexts/CryptoContext";
 import { decryptWithShareKey } from "@/lib/crypto/fileEncryption";
-import { fromB64 } from "@/lib/crypto/utils";
+import type { KemPrivateKey } from "@xenode/crypto-core";
+import { buildShareKey } from "@/lib/crypto/directShare";
 import { ShareAccessRequestButton } from "@/components/ShareAccessRequestButton";
 import { FilePreviewDialog } from "@/components/dashboard/FilePreviewDialog";
 import { normalizeShareRole, type ShareRole } from "@/lib/orgs/shareRoles";
@@ -64,22 +65,10 @@ const ROLE_LABEL: Record<ShareRole, string> = {
 async function decryptSharedName(
   shareEncryptedName: string,
   wrappedShareKey: string,
-  privateKey: CryptoKey,
+  privateKey: KemPrivateKey,
   fileId: string,
 ) {
-  const rawShareKey = await crypto.subtle.decrypt(
-    { name: "RSA-OAEP" },
-    privateKey,
-    fromB64(wrappedShareKey).buffer as ArrayBuffer,
-  );
-
-  const shareKey = await crypto.subtle.importKey(
-    "raw",
-    rawShareKey,
-    { name: "AES-GCM" },
-    false,
-    ["decrypt"],
-  );
+  const shareKey = await buildShareKey(wrappedShareKey, privateKey, fileId);
 
   return decryptWithShareKey(shareEncryptedName, shareKey, { fileId, purpose: "name" });
 }

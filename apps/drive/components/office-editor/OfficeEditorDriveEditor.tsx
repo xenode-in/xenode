@@ -46,7 +46,7 @@ function OfficeEditorDriveEditorInner() {
   const objectId = search.get("id") ?? "";
   const shareId = search.get("shareId");
   const { data: session } = useSession();
-  const { privateKey, metadataKey, isUnlocked, setModalOpen } = useCrypto();
+  const { personalKey, privateKey, metadataKey, isUnlocked, setModalOpen } = useCrypto();
   const workspaceContext = useWorkspace();
   const space = useWorkspaceSpaceKey();
   const [workbookName, setWorkbookName] = useState("Encrypted workbook");
@@ -81,17 +81,18 @@ function OfficeEditorDriveEditorInner() {
         ? new DirectShareBinaryPersistenceAdapter({ shareId, privateKey })
         : null;
     }
-    if (!privateKey || !metadataKey) return null;
+    if (!personalKey || !metadataKey) return null;
     if (workspace.type !== "personal" && !space.current) return null;
     return new XenodeBinaryPersistenceAdapter({
       fetch: workspaceContext.scopedFetch as typeof fetch,
-      privateKey,
+      personalKey,
       metadataKey,
       workspace,
       workspaceKeyFor: space.keyFor,
     });
   }, [
     metadataKey,
+    personalKey,
     privateKey,
     shareId,
     space.current,

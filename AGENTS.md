@@ -83,7 +83,7 @@ Drive admin auth is separate: the `Admin` collection, custom JWT, and
 ### Key hierarchy
 
 Vault v2 is owned by Accounts. Argon2id unlocks an AES-GCM envelope containing
-the ARK. The ARK wraps product/space keys and the Drive RSA sharing private key.
+the ARK. The ARK wraps product/space keys and the Drive sharing private key.
 The ARK must never leave Accounts or be returned by a server route.
 
 Drive and Photos receive only their ProductSpaceKey through
@@ -102,8 +102,12 @@ object's stable `_id`, and every metadata value (names, types, tags,
 thumbnails, metadata objects, share re-seals, comments) to that id and its
 purpose (see [35](docs/gpt-6-astra-audit/35-file-content-format.md)). Clients
 choose folder ids so folder names can be bound. Never add an unbound decrypt or
-wrap, or a plaintext path for Drive content or metadata. Drive keeps RSA-OAEP
-only for subordinate sharing/grant compatibility. Metadata purpose keys come from
+wrap, or a plaintext path for Drive content or metadata. An account encrypts to
+itself with symmetric AES-256 only; encrypting to another account (direct
+shares, workspace grants) and the key handoff use the hybrid post-quantum
+`xenode-kem/1` (X25519 + ML-KEM-1024), never RSA or a bare elliptic curve. The
+handoff's one-time secret travels only in the URL fragment
+(docs/gpt-6-astra-audit/44-post-quantum-encryption.md). Metadata purpose keys come from
 `@xenode/crypto-core` `deriveMetadataKey` (HKDF, product- and Space-bound).
 Never reintroduce Vault v1, PBKDF2, private-key hashing, server plaintext, or
 persisted raw product keys.

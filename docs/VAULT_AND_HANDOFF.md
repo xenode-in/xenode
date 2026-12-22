@@ -8,7 +8,7 @@ Vault password
       └─ AES-GCM envelope -> Account Root Key (ARK)
           ├─ Drive ProductSpaceKey
           ├─ Photos ProductSpaceKey
-          └─ Drive RSA-OAEP sharing private key
+          └─ Drive sharing private key (X25519 + ML-KEM-1024)
 ```
 
 The sharing public key is published so collaborators can wrap share/grant keys.
@@ -43,9 +43,11 @@ The Accounts broker and product consumer validate the same binding fields:
 - transaction ID and expiry
 - destination ephemeral public-key fingerprint
 
-The product creates an ephemeral ECDH keypair. Accounts derives a transport key
-with HKDF, encrypts the product bundle with AES-GCM and binding AAD, and stores
-only the sealed response. Consumption is one-time. Cross-account, cross-product,
+The product creates an ephemeral X25519 + ML-KEM-1024 keypair and a 256-bit
+one-time secret, and passes both to Accounts in the URL fragment, which never
+reaches a server. Accounts seals the product bundle with `xenode-kem/1`, mixing
+in that secret and binding every field above, and stores only the sealed
+response ([44](gpt-6-astra-audit/44-post-quantum-encryption.md)). Consumption is one-time. Cross-account, cross-product,
 wrong-Space, expired, replayed, and destination-mismatch requests fail closed.
 
 Drive's isolated pages cannot retain a cross-origin Accounts opener reference

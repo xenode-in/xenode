@@ -1,25 +1,18 @@
+import { generateKemKeyPair } from "@xenode/crypto-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decryptMetadataString, encryptMetadataString } from "@/lib/crypto/fileEncryption";
-import { generateOrgSpaceKey, wrapSpaceKeyForCryptoKey } from "@/lib/orgs/spaceKeyClient";
+import { generateOrgSpaceKey, wrapSpaceKey } from "@/lib/orgs/spaceKeyClient";
 import { keyringWithVersion, keyVersionOf, loadWorkspaceKeyring } from "@/lib/orgs/workspaceKeyring";
-
-async function vaultKeys() {
-  return crypto.subtle.generateKey(
-    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    false,
-    ["encrypt", "decrypt"],
-  );
-}
 
 describe("workspace keyring", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps every version, derives per-version metadata keys and refreshes for newer records", async () => {
-    const { publicKey, privateKey } = await vaultKeys();
+    const privateKey = await generateKemKeyPair();
     const [v1, v2, v3] = [generateOrgSpaceKey(), generateOrgSpaceKey(), generateOrgSpaceKey()];
     const grant = async (rawSpaceKey: Uint8Array, keyVersion: number) => ({
       keyVersion,
-      wrappedKey: await wrapSpaceKeyForCryptoKey({ rawSpaceKey, publicKey }),
+      wrappedKey: await wrapSpaceKey({ rawSpaceKey, recipient: privateKey.publicKey, keyVersion }),
     });
     let served = [await grant(v2, 2), await grant(v1, 1)];
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ keys: served })));

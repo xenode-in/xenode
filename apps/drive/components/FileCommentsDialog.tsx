@@ -56,7 +56,7 @@ export function FileCommentsDialog({
     let active = true;
     (async () => {
       try {
-        const shareKey = await buildShareKey(wrappedShareKey, privateKey);
+        const shareKey = await buildShareKey(wrappedShareKey, privateKey, objectId);
         const fileDek = await buildDek(shareKey, shareEncryptedDEK, shareKeyIv, objectId);
         if (active) setDek(fileDek);
       } catch {

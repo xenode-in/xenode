@@ -47,21 +47,21 @@ export function RecentFilesTable({ files }: RecentFilesTableProps) {
   const [decryptedNames, setDecryptedNames] = useState<Record<string, string>>(
     {},
   );
-  const { isUnlocked, metadataKey, privateKey, setModalOpen } = useCrypto();
+  const { isUnlocked, metadataKey, personalKey, setModalOpen } = useCrypto();
   const { openPreview } = usePreview();
   const { startDownload } = useDownload();
   const [shareFile, setShareFile] = useState<ShareableFile | null>(null);
 
   /** Personal files only; extractable so the share dialog can re-wrap it. */
   async function getFileKey(fileId: string): Promise<CryptoKey> {
-    if (!privateKey) {
+    if (!personalKey) {
       setModalOpen(true);
       throw new Error("Vault locked");
     }
     const res = await fetch(`/api/objects/${fileId}`);
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || "Failed to get file metadata");
-    return unwrapStoredFileKey(data, fileId, { privateKey }, true);
+    return unwrapStoredFileKey(data, fileId, { personalKey }, true);
   }
 
   // Locking (or an empty list) drops every decrypted name.
@@ -190,7 +190,7 @@ export function RecentFilesTable({ files }: RecentFilesTableProps) {
                     className="hover:bg-accent cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
-                      startDownload(file, !!file.isEncrypted, privateKey, metadataKey);
+                      startDownload(file, !!file.isEncrypted, personalKey, metadataKey);
                     }}
                   >
                     <DownloadCloud className="w-4 h-4 mr-2" />

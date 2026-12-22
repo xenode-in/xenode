@@ -22,8 +22,7 @@ import {
   encryptWithShareKey,
   wrapShareFileKey,
 } from "@/lib/crypto/fileEncryption";
-import { fromB64 } from "@/lib/crypto/utils";
-import { encryptShareKeyForOwner } from "@/lib/crypto/shareKey";
+import { encryptShareKeyForOwner, wrapShareKeyForRecipient } from "@/lib/crypto/shareKey";
 import { normalizeShareRole, type ShareRole } from "@/lib/orgs/shareRoles";
 import {
   Dialog,
@@ -111,7 +110,7 @@ export function ShareDialog({
   const [directShareSummary, setDirectShareSummary] = useState<string | null>(
     null,
   );
-  const { metadataKey, publicKey } = useCrypto();
+  const { metadataKey, personalKey } = useCrypto();
   const workspace = useOptionalWorkspace();
   const space = useWorkspaceSpaceKey();
   const [creating, setCreating] = useState(false);
@@ -283,7 +282,7 @@ export function ShareDialog({
         if (!getFileKey) {
           throw new Error("Encrypted file sharing is not available");
         }
-        if (!publicKey) {
+        if (!personalKey) {
           throw new Error("Unlock your vault before creating encrypted links");
         }
 
@@ -304,7 +303,8 @@ export function ShareDialog({
         fragment = bytesToB64url(shareKeyRaw);
         ownerEncryptedShareKey = await encryptShareKeyForOwner(
           shareKeyRaw,
-          publicKey,
+          personalKey,
+          token,
         );
         (body as { token?: string }).token = token;
         body.ownerEncryptedShareKey = ownerEncryptedShareKey;
@@ -443,29 +443,13 @@ export function ShareDialog({
           return lookupData.recipients as RecipientLookup[];
         }
 
-        async function wrapShareKeyForRecipient(recipient: RecipientLookup) {
+        async function wrapKeyFor(recipient: RecipientLookup) {
           if (!primaryFile.isEncrypted) return "";
           if (!shareKeyRaw) {
             throw new Error("Missing encrypted share key package");
           }
 
-          const recipientPublicKey = await crypto.subtle.importKey(
-            "spki",
-            fromB64(recipient.publicKey).buffer as ArrayBuffer,
-            { name: "RSA-OAEP", hash: "SHA-256" },
-            false,
-            ["encrypt"],
-          );
-
-          const wrapped = await crypto.subtle.encrypt(
-            { name: "RSA-OAEP" },
-            recipientPublicKey,
-            shareKeyRaw.buffer.slice(
-              shareKeyRaw.byteOffset,
-              shareKeyRaw.byteOffset + shareKeyRaw.byteLength,
-            ) as ArrayBuffer,
-          );
-          return bytesToB64(wrapped);
+          return wrapShareKeyForRecipient(shareKeyRaw, recipient.publicKey, primaryFile.id);
         }
 
         interface ExistingShareRecipient {
@@ -502,7 +486,7 @@ export function ShareDialog({
               return {
                 recipientUserId: recipient.userId,
                 recipientEmail: recipient.email,
-                wrappedShareKey: await wrapShareKeyForRecipient(recipient),
+                wrappedShareKey: await wrapKeyFor(recipient),
                 accessType: emailRoles.get(email) ?? shareRole,
                 downloadCount: prior?.downloadCount ?? 0,
                 lastAccessedAt: prior?.lastAccessedAt ?? undefined,
@@ -559,7 +543,7 @@ export function ShareDialog({
           lookups.map(async (recipient) => ({
             recipientUserId: recipient.userId,
             recipientEmail: recipient.email,
-            wrappedShareKey: await wrapShareKeyForRecipient(recipient),
+            wrappedShareKey: await wrapKeyFor(recipient),
             accessType: shareRole,
           })),
         );

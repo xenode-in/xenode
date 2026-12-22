@@ -42,7 +42,8 @@ file's ciphertext as another's, fails authentication.
 
 | Wrap | Algorithm | Binding |
 | --- | --- | --- |
-| Personal (`wrappedBy: "user"`) | RSA-OAEP-SHA-256 to the account key | OAEP label `xenode-file/1 · user-key · <fileId>` |
+| Personal (`wrappedBy: "user"`) | AES-GCM under the Space's file-wrapping key (HKDF of the ProductSpaceKey) | AAD `xenode-file/1 · user-key · <fileId>` |
+| Owner copy of a link key | AES-GCM under the same key | AAD `xenode-file/1 · owner-share-key · <token>` |
 | Workspace (`wrappedBy: "space"`) | AES-GCM under the Space key version | AAD `xenode-file/1 · space-key · <spaceId> · <spaceKeyVersion> · <fileId>` |
 | Link, direct and album shares | AES-GCM under the share key | AAD `xenode-file/1 · share-key · <fileId>` |
 

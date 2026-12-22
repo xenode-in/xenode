@@ -184,7 +184,7 @@ function SharedWithMe({ orgId }: { orgId: string }) {
         try {
           const fileId = row.object?.id;
           if (!fileId) throw new Error("Shared file is unavailable");
-          const shareKey = await buildShareKey(row.wrappedShareKey, privateKey);
+          const shareKey = await buildShareKey(row.wrappedShareKey, privateKey, fileId);
           const name = await decryptWithShareKey(row.shareEncryptedName, shareKey, {
             fileId,
             purpose: "name",

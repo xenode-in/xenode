@@ -12,21 +12,24 @@ import {
 import {
   derivePasswordWrappingKey,
   deriveRecoveryKeyFromMnemonic,
-  decodeBase64Url,
   importProductKey,
   openEnvelope,
   openEnvelopeWithKey,
-  openRsaOaepProductSpaceKey,
+  openKeyWithKemKey,
+  importKemPrivateKey,
+  encodeKemPublicKey,
   type Argon2idParams,
   type CryptoEnvelope,
 } from "@xenode/crypto-core";
 import { cacheAccountRootKey, loadCachedAccountRootKey } from "@/lib/ark-cache";
 import { FIRST_PARTY_CLIENTS } from "@xenode/identity-core";
 import {
-  decodeHandoffPublicKey,
+  encodeHandoffDestination,
+  parseHandoffDestination,
   sealProductSpaceKey,
   sealProductKeyBundle,
   type HandoffBinding,
+  type HandoffDestination,
 } from "@xenode/key-handoff";
 import { deriveArgon2id } from "@/lib/argon2";
 import { loadBrowserDeviceArk } from "@/lib/device-vault";
@@ -51,7 +54,7 @@ type ProductKeyResponse = {
     productId: string;
     memberAccountId: string;
     keyVersion: number;
-    algorithm: "AES-256-GCM" | "RSA-OAEP-256";
+    algorithm: "AES-256-GCM" | "X25519-MLKEM1024-A256GCM";
     ciphertext: string;
     iv?: string;
     aadVersion: 1;
@@ -60,9 +63,33 @@ type ProductKeyResponse = {
   };
 };
 
+const destinationStorageKey = (transactionId: string) =>
+  `xenode:handoff-destination:${transactionId}`;
+
+/**
+ * The destination key and one-time secret arrive only in the URL fragment.
+ * Move them to this tab's session storage and drop them from the address, so
+ * they survive a sign-in detour but stay out of history and later `next` URLs.
+ */
+function captureDestination(transactionId: string): HandoffDestination {
+  const key = destinationStorageKey(transactionId);
+  const fromUrl = parseHandoffDestination(window.location.hash);
+  if (fromUrl) {
+    window.sessionStorage.setItem(key, encodeHandoffDestination(fromUrl));
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}`,
+    );
+    return fromUrl;
+  }
+  const stored = parseHandoffDestination(window.sessionStorage.getItem(key) ?? "");
+  if (!stored) throw new Error("This unlock link is incomplete. Start again from the product.");
+  return stored;
+}
+
 function parseBrokerRequest(): {
   binding: HandoffBinding;
-  destinationPublicKey: JsonWebKey;
   mode: "popup" | "iframe" | "redirect";
   returnPath: string;
 } {
@@ -101,8 +128,6 @@ function parseBrokerRequest(): {
   ) {
     throw new Error("Invalid or untrusted key handoff request.");
   }
-  const publicKeyText = params.get("publicKey");
-  if (!publicKeyText) throw new Error("Missing destination public key.");
   // Redirect transport: a same-origin return path. Reject anything that could
   // resolve off the destination origin (protocol-relative, absolute URLs).
   const requestedMode = params.get("mode");
@@ -116,7 +141,6 @@ function parseBrokerRequest(): {
   const returnPath = /^\/(?!\/)/u.test(requestedReturn) ? requestedReturn : "/";
   return {
     binding,
-    destinationPublicKey: decodeHandoffPublicKey(publicKeyText),
     mode,
     returnPath,
   };
@@ -184,6 +208,7 @@ export default function KeyHandoffBrokerPage() {
     void (async () => {
       try {
         const { binding } = parseBrokerRequest();
+        captureDestination(binding.transactionId);
         const forceInteraction =
           new URLSearchParams(window.location.search).get(
             "forceInteraction",
@@ -254,8 +279,8 @@ export default function KeyHandoffBrokerPage() {
     let productSpaceKey: Uint8Array | undefined;
     let sharingPrivateKey: Uint8Array | undefined;
     try {
-      const { binding, destinationPublicKey, mode, returnPath } =
-        parseBrokerRequest();
+      const { binding, mode, returnPath } = parseBrokerRequest();
+      const destination = captureDestination(binding.transactionId);
       const [vault, productKeyPayload] = await Promise.all([
         fetch("/api/vault", {
           headers: VAULT_CLIENT_HEADERS,
@@ -341,7 +366,7 @@ export default function KeyHandoffBrokerPage() {
       }
       if (
         binding.productId === "drive" ||
-        stored.algorithm === "RSA-OAEP-256"
+        stored.algorithm === "X25519-MLKEM1024-A256GCM"
       ) {
         sharingPrivateKey = await openEnvelopeWithKey(
           vault.vault.wrappedSharingPrivateKey,
@@ -383,31 +408,34 @@ export default function KeyHandoffBrokerPage() {
       } else {
         if (!sharingPrivateKey)
           throw new Error("Sharing private key is unavailable.");
-        productSpaceKey = await openRsaOaepProductSpaceKey(
+        productSpaceKey = await openKeyWithKemKey(
           stored.ciphertext,
-          sharingPrivateKey,
+          await importKemPrivateKey(sharingPrivateKey),
+          { purpose: "space-key", fields: [String(stored.keyVersion)] },
         );
       }
-      const sealed =
-        binding.productId === "drive"
-          ? await sealProductKeyBundle(
-              {
-                productSpaceKey,
-                sharingPrivateKeyPkcs8: sharingPrivateKey,
-                sharingPublicKeySpki: decodeBase64Url(
-                  vault.vault.sharingPublicKey,
-                ),
-              },
-              destinationPublicKey,
-              binding,
-              new Date(Date.now() + 90_000),
-            )
-          : await sealProductSpaceKey(
-              productSpaceKey,
-              destinationPublicKey,
-              binding,
-              new Date(Date.now() + 90_000),
-            );
+      let sealed;
+      if (binding.productId === "drive") {
+        if (!sharingPrivateKey) throw new Error("Sharing private key is unavailable.");
+        // Others encrypt to the published key: refuse one that is not ours.
+        const { publicKey } = await importKemPrivateKey(sharingPrivateKey);
+        if (encodeKemPublicKey(publicKey) !== vault.vault.sharingPublicKey) {
+          throw new Error("Your published sharing key does not match your Vault.");
+        }
+        sealed = await sealProductKeyBundle(
+          { productSpaceKey, sharingPrivateKey },
+          destination,
+          binding,
+          new Date(Date.now() + 90_000),
+        );
+      } else {
+        sealed = await sealProductSpaceKey(
+          productSpaceKey,
+          destination,
+          binding,
+          new Date(Date.now() + 90_000),
+        );
+      }
       await responseJson<{ transactionId: string }>(
         await fetch("/api/key-handoffs", {
           method: "POST",
@@ -421,6 +449,7 @@ export default function KeyHandoffBrokerPage() {
         }),
       );
 
+      window.sessionStorage.removeItem(destinationStorageKey(binding.transactionId));
       setPassword("");
       setRecoveryPhrase("");
       if (mode === "redirect") {

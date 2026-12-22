@@ -428,11 +428,11 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
     accountId, spaceId, unlocked: cryptoContext.isUnlocked,
     wrappedBy: isWorkspaceEncrypted ? "space" as const : "user" as const,
     version: isWorkspaceEncrypted ? workspaceKey?.keyVersion ?? null : null,
-    publicKey: cryptoContext.publicKey,
+    personalKey: cryptoContext.personalKey,
     metadataKey: isWorkspaceEncrypted ? workspaceKey?.metadataKey ?? null : cryptoContext.metadataKey,
     journalKey: isWorkspaceEncrypted ? workspaceKey?.uploadJournalKey ?? null : cryptoContext.uploadJournalKey,
     rawKey: isWorkspaceEncrypted ? workspaceKey?.rawKey ?? null : null,
-  }), [accountId, spaceId, cryptoContext.isUnlocked, cryptoContext.publicKey, cryptoContext.metadataKey,
+  }), [accountId, spaceId, cryptoContext.isUnlocked, cryptoContext.personalKey, cryptoContext.metadataKey,
     cryptoContext.uploadJournalKey, isWorkspaceEncrypted, workspaceKey]);
   const accessRef = useRef(access);
   accessRef.current = access;
@@ -447,13 +447,13 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
       task.scope.wrappedBy !== current.wrappedBy || task.scope.productId !== "drive") throw new Error("Unlock this workspace to resume uploads");
     if (!journalKey && task.scope.spaceKeyVersion !== current.version) throw new Error("Workspace keys changed; retry this upload");
     if (current.wrappedBy === "space" && (!current.rawKey || !current.version)) throw new Error("Workspace keys are unavailable");
-    if (current.wrappedBy === "user" && !current.publicKey) throw new Error("Vault keys are unavailable");
+    if (current.wrappedBy === "user" && !current.personalKey) throw new Error("Vault keys are unavailable");
     const controller = new AbortController();
     const isActive = () => accessRef.current === current && !controller.signal.aborted;
     const checkActive = () => { if (!isActive()) throw new Error("Upload encryption context changed"); };
     const target: FileKeyTarget = current.wrappedBy === "space"
       ? { wrappedBy: "space", rawSpaceKey: current.rawKey!.slice(), spaceId: current.spaceId, spaceKeyVersion: current.version! }
-      : { wrappedBy: "user", publicKey: current.publicKey! };
+      : { wrappedBy: "user", personalKey: current.personalKey! };
     const snapshot: UploadSnapshot = {
       scope: task.scope, metadataKey: current.metadataKey, target, currentVersion: current.version,
       signal: controller.signal, waitWhilePaused: () => waitWhilePaused(controller.signal),

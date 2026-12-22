@@ -1,8 +1,11 @@
 import {
   derivePasswordWrappingKey,
   encodeBase64Url,
+  encodeKemPublicKey,
   generateAccountRootKey,
+  generateKemPrivateKeyBytes,
   generateProductSpaceKey,
+  importKemPrivateKey,
   openEnvelope,
   sealEnvelope,
   type Argon2idParams,
@@ -55,22 +58,9 @@ export async function prepareAccountVault(params: {
       kdfParams,
       deriveArgon2id,
     );
-    const sharingPair = (await crypto.subtle.generateKey(
-      {
-        name: "RSA-OAEP",
-        modulusLength: 4096,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: "SHA-256",
-      },
-      true,
-      ["encrypt", "decrypt"],
-    )) as CryptoKeyPair;
-    const [sharingPublicKey, sharingPrivateKey] = await Promise.all([
-      crypto.subtle.exportKey("spki", sharingPair.publicKey),
-      crypto.subtle.exportKey("pkcs8", sharingPair.privateKey),
-    ]);
-
-    sharingPrivateBytes = new Uint8Array(sharingPrivateKey);
+    // One hybrid X25519 + ML-KEM-1024 key pair; other accounts seal shares to it.
+    sharingPrivateBytes = generateKemPrivateKeyBytes();
+    const sharingKey = await importKemPrivateKey(sharingPrivateBytes);
     const passwordEnvelope = {
       ...(await sealEnvelope(ark, passwordKey, {
         accountId,
@@ -124,7 +114,7 @@ export async function prepareAccountVault(params: {
         passwordMode: "separate",
         recoveryEnvelope,
         deviceEnvelopes: browserDeviceEnvelope ? [browserDeviceEnvelope] : [],
-        sharingPublicKey: encodeBase64Url(new Uint8Array(sharingPublicKey)),
+        sharingPublicKey: encodeKemPublicKey(sharingKey.publicKey),
         wrappedSharingPrivateKey,
         productEnvelopes,
       },

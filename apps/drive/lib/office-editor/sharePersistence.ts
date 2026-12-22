@@ -7,6 +7,7 @@
  * update-content route, but returns/accepts raw workbook bytes.
  */
 
+import type { KemPrivateKey } from "@xenode/crypto-core";
 import { buildDek, buildShareKey } from "@/lib/crypto/directShare";
 import {
   decryptFileContent,
@@ -49,7 +50,7 @@ interface ShareMetadata {
 
 export interface DirectShareBinaryPersistenceOptions {
   shareId: string;
-  privateKey: CryptoKey;
+  privateKey: KemPrivateKey;
   fetch?: typeof fetch;
   storageFetch?: typeof fetch;
 }
@@ -83,7 +84,7 @@ export class DirectShareBinaryPersistenceAdapter
       throw new Error("spreadsheet_key_missing");
     }
 
-    const shareKey = await buildShareKey(wrappedShareKey, privateKey);
+    const shareKey = await buildShareKey(wrappedShareKey, privateKey, objectId);
     const fallbackName = object.key.split("/").pop() ?? "Shared spreadsheet.xlsx";
     const name = meta.shareEncryptedName
       ? await decryptWithShareKey(meta.shareEncryptedName, shareKey, { fileId: objectId, purpose: "name" }).catch(() => fallbackName)

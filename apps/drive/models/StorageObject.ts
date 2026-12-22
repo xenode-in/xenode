@@ -34,7 +34,7 @@ export interface IStorageObject extends Document {
   thumbnailSpaceKeyWrapIv?: string;
   /** E2EE fields — undefined on legacy plaintext files */
   isEncrypted: boolean;
-  encryptedDEK?: string; // Base64 RSA-OAEP wrapped AES-256 DEK
+  encryptedDEK?: string; // Base64 AES-256 DEK wrapped under the personal or Space key
   wrappedBy?: "user" | "space";
   spaceKeyId?: mongoose.Types.ObjectId;
   spaceKeyVersion?: number;

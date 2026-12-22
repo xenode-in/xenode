@@ -17,7 +17,14 @@ import {
   clearPersistedKeys,
   clearPendingHandoff,
 } from "@xenode/crypto-react";
-import { deriveMetadataKey, deriveUploadJournalKey } from "@xenode/crypto-core";
+import {
+  deriveFileWrappingKey,
+  deriveMetadataKey,
+  deriveUploadJournalKey,
+  importKemPrivateKey,
+  type KemPrivateKey,
+  type KemPublicKey,
+} from "@xenode/crypto-core";
 import { SecureUnlockOverlay } from "@xenode/ui";
 import {
   consumeProductKeyBundle,
@@ -38,11 +45,13 @@ interface CryptoContextType {
   isInitializing: boolean;
   isUnlocked: boolean;
   needsSetup: boolean;
-  privateKey: CryptoKey | null;
-  publicKey: CryptoKey | null;
+  /** Opens what others sealed to this account: direct shares and workspace key grants. */
+  privateKey: KemPrivateKey | null;
+  publicKey: KemPublicKey | null;
+  /** Symmetric: wraps this account's own file keys and its copies of link keys. */
+  personalKey: CryptoKey | null;
   metadataKey: CryptoKey | null;
   uploadJournalKey: CryptoKey | null;
-  privateKeyBuf: ArrayBuffer | null;
   lock: () => Promise<void>;
   logout: () => Promise<void>;
   isModalOpen: boolean;
@@ -54,9 +63,10 @@ type UnlockPayload = {
   sealed: SealedHandoff;
 };
 
-type ImportedSharingKeys = {
-  privateKey: CryptoKey;
-  publicKey: CryptoKey;
+type DriveKeys = {
+  privateKey: KemPrivateKey;
+  publicKey: KemPublicKey;
+  personalKey: CryptoKey;
   metadataKey: CryptoKey;
   uploadJournalKey: CryptoKey;
 };
@@ -77,53 +87,18 @@ async function clearLegacySharingKeys(): Promise<void> {
 
 const CryptoContext = createContext<CryptoContextType | undefined>(undefined);
 
-const RSA_PARAMS: RsaHashedImportParams = {
-  name: "RSA-OAEP",
-  hash: "SHA-256",
-};
-
-async function importAndVerifySharingKeys(
-  privateKeyPkcs8: Uint8Array,
-  publicKeySpki: Uint8Array,
+async function importDriveKeys(
+  sharingPrivateKey: Uint8Array,
   productSpaceKey: Uint8Array,
   spaceId: string,
-): Promise<ImportedSharingKeys> {
-  const [privateKey, publicKey] = await Promise.all([
-    crypto.subtle.importKey(
-      "pkcs8",
-      privateKeyPkcs8 as BufferSource,
-      RSA_PARAMS,
-      false,
-      ["decrypt"],
-    ),
-    crypto.subtle.importKey(
-      "spki",
-      publicKeySpki as BufferSource,
-      RSA_PARAMS,
-      false,
-      ["encrypt"],
-    ),
+): Promise<DriveKeys> {
+  const [privateKey, personalKey, metadataKey, uploadJournalKey] = await Promise.all([
+    importKemPrivateKey(sharingPrivateKey),
+    deriveFileWrappingKey(productSpaceKey, "drive", spaceId),
+    deriveMetadataKey(productSpaceKey, "drive", spaceId),
+    deriveUploadJournalKey(productSpaceKey, "drive", spaceId),
   ]);
-  const challenge = crypto.getRandomValues(new Uint8Array(32));
-  const wrapped = await crypto.subtle.encrypt(
-    { name: "RSA-OAEP" },
-    publicKey,
-    challenge as BufferSource,
-  );
-  const opened = new Uint8Array(
-    await crypto.subtle.decrypt({ name: "RSA-OAEP" }, privateKey, wrapped),
-  );
-  if (!opened.every((value, index) => value === challenge[index])) {
-    throw new Error("Sharing keypair verification failed.");
-  }
-  try {
-    const metadataKey = await deriveMetadataKey(productSpaceKey, "drive", spaceId);
-    const uploadJournalKey = await deriveUploadJournalKey(productSpaceKey, "drive", spaceId);
-    return { privateKey, publicKey, metadataKey, uploadJournalKey };
-  } finally {
-    challenge.fill(0);
-    opened.fill(0);
-  }
+  return { privateKey, publicKey: privateKey.publicKey, personalKey, metadataKey, uploadJournalKey };
 }
 
 export function CryptoProvider({
@@ -140,7 +115,7 @@ export function CryptoProvider({
   const pending = useRef(new Map<string, PendingHandoff>());
   const handoffGeneration = useRef(0);
   const replayStore = useRef(createOneTimeHandoffStore());
-  const [sharingKeys, setSharingKeys] = useState<ImportedSharingKeys | null>(
+  const [sharingKeys, setSharingKeys] = useState<DriveKeys | null>(
     null,
   );
 
@@ -170,18 +145,13 @@ export function CryptoProvider({
       }
       const bundle = await consumeProductKeyBundle(
         sealed,
-        request.destinationKeyPair.privateKey,
+        request.recipient,
         request.binding,
         replayStore.current,
       );
-      if (!bundle.sharingPrivateKeyPkcs8 || !bundle.sharingPublicKeySpki) {
-        bundle.productSpaceKey.fill(0);
-        throw new Error("Drive handoff is missing sharing keys.");
-      }
       try {
-        const keys = await importAndVerifySharingKeys(
-          bundle.sharingPrivateKeyPkcs8,
-          bundle.sharingPublicKeySpki,
+        const keys = await importDriveKeys(
+          bundle.sharingPrivateKey,
           bundle.productSpaceKey,
           requestedSpaceId,
         );
@@ -191,7 +161,7 @@ export function CryptoProvider({
         setSharingKeys(keys);
         return bundle.productSpaceKey;
       } finally {
-        bundle.sharingPrivateKeyPkcs8.fill(0);
+        bundle.sharingPrivateKey.fill(0);
       }
     },
     [spaceId],
@@ -232,8 +202,8 @@ function DriveKeyAccess({
   accountId: string;
   spaceId: string;
   pending: React.RefObject<Map<string, PendingHandoff>>;
-  sharingKeys: ImportedSharingKeys | null;
-  setSharingKeys: (keys: ImportedSharingKeys) => void;
+  sharingKeys: DriveKeys | null;
+  setSharingKeys: (keys: DriveKeys) => void;
   clearSharingKeys: () => void;
   invalidateHandoffs: () => void;
   children: ReactNode;
@@ -366,7 +336,7 @@ function DriveKeyAccess({
     void restoreProductKey(spaceId)
       .then(async (productRestored) => {
         if (cancelled) return;
-        // A ProductSpaceKey alone cannot reconstruct the RSA sharing keypair.
+        // A ProductSpaceKey alone cannot reconstruct the sharing keypair.
         // This tab needs the complete, bound Accounts handoff.
         if (productRestored) await lockProductKey(spaceId);
         await clearLegacySharingKeys();
@@ -491,9 +461,9 @@ function DriveKeyAccess({
     needsSetup: false,
     privateKey: sharingKeys?.privateKey ?? null,
     publicKey: sharingKeys?.publicKey ?? null,
+    personalKey: sharingKeys?.personalKey ?? null,
     metadataKey: sharingKeys?.metadataKey ?? null,
     uploadJournalKey: sharingKeys?.uploadJournalKey ?? null,
-    privateKeyBuf: null,
     lock,
     logout,
     isModalOpen,

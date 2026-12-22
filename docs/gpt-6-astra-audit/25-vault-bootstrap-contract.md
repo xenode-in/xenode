@@ -17,7 +17,7 @@ The JSON body contains exactly:
 - `deviceEnvelopes`, empty by default or containing one explicitly consented
   browser-device envelope with a bounded, authenticated 30-day deadline
   ([device trust contract](43-vault-device-trust.md));
-- the public RSA `sharingPublicKey` and ARK-wrapped `wrappedSharingPrivateKey`;
+- the public `sharingPublicKey` (X25519 + ML-KEM-1024) and ARK-wrapped `wrappedSharingPrivateKey`;
 - `productEnvelopes: { drive, photos }`, each bound to this account's canonical
   personal Space, product, key identity and initial key version 1.
 

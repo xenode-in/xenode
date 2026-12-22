@@ -55,7 +55,7 @@ interface ObjectMetadata {
 
 export interface XenodeBinaryPersistenceOptions {
   fetch: typeof fetch;
-  privateKey: CryptoKey;
+  personalKey: CryptoKey;
   metadataKey: CryptoKey;
   workspace: SpreadsheetWorkspace;
   /** Workspace key version a record was created with (workspace scope only). */
@@ -86,7 +86,7 @@ export class XenodeBinaryPersistenceAdapter implements BinaryPersistenceAdapter 
         spaceKeyVersion: meta.spaceKeyVersion,
       });
     }
-    return unwrapUserFileKey(meta.encryptedDEK, this.options.privateKey, objectId);
+    return unwrapUserFileKey(meta.encryptedDEK, this.options.personalKey, objectId);
   }
 
   async loadBinary(

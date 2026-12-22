@@ -30,7 +30,7 @@ database, but must not import another app's source.
 - `spaces`: personal, organization, and team Space access resolution.
 - `crypto-core`: Vault v2 envelopes, AES-GCM, HKDF purpose keys, and key types.
 - `crypto-react`: in-memory ProductSpaceKey state.
-- `key-handoff`: ECDH/HKDF/AES-GCM handoff envelopes and binding validation.
+- `key-handoff`: hybrid post-quantum handoff envelopes and binding validation.
 - `upload-engine`: direct multipart browser upload orchestration.
 - `photos`, `media-processing`, and `realtime`: product/domain services.
 

@@ -1,3 +1,18 @@
+import {
+  decodeBase64Url,
+  decodeKemPublicKey,
+  encodeBase64Url,
+  encodeKemPublicKey,
+  generateKemKeyPair,
+  KEM_OVERHEAD_BYTES,
+  KEM_PRIVATE_KEY_BYTES,
+  openWithKemKey,
+  sealToKemKey,
+  type KemContext,
+  type KemPrivateKey,
+  type KemPublicKey,
+} from "@xenode/crypto-core";
+
 export { fetchHandoffResponse, createHandoffAttempt } from "./consume";
 
 export interface HandoffBinding {
@@ -11,11 +26,10 @@ export interface HandoffBinding {
   nonce: string;
 }
 
+/** What the server stores. The preshared secret is deliberately not part of it. */
 export interface SealedHandoff {
   binding: HandoffBinding;
-  senderPublicKey: JsonWebKey;
   destinationKeyFingerprint: string;
-  iv: string;
   ciphertext: string;
   expiresAt: string;
 }
@@ -24,12 +38,33 @@ export interface HandoffStore {
   consume(transactionId: string, now: Date): Promise<boolean>;
 }
 
+/**
+ * Where a handoff is sealed to: the product tab's ephemeral public key and a
+ * one-time secret. Both reach Accounts in the broker URL's fragment, which
+ * browsers never send to a server. The secret is mixed into the sealing key, so
+ * a server that records every request and stored ciphertext still cannot open a
+ * handoff even if both key-agreement algorithms are broken.
+ */
+export interface HandoffDestination {
+  publicKey: KemPublicKey;
+  secret: Uint8Array;
+}
+
+/** The product tab's half; memory only. */
+export interface HandoffRecipient {
+  privateKey: KemPrivateKey;
+  secret: Uint8Array;
+}
+
 export interface PendingHandoff {
   binding: HandoffBinding;
-  destinationKeyPair: CryptoKeyPair;
+  recipient: HandoffRecipient;
   destinationKeyFingerprint: string;
   brokerUrl: string;
 }
+
+const FRAGMENT_KEY = "xenode-destination";
+const SECRET_BYTES = 32;
 
 export function createOneTimeHandoffStore(): HandoffStore {
   const consumed = new Set<string>();
@@ -42,25 +77,10 @@ export function createOneTimeHandoffStore(): HandoffStore {
   };
 }
 
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/u, "");
-}
-
-function fromBase64Url(value: string): Uint8Array {
-  const normalized = value.replaceAll("-", "+").replaceAll("_", "/");
-  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-function aad(binding: HandoffBinding): Uint8Array {
-  return new TextEncoder().encode(
-    [
-      "xenode-key-handoff-v1",
+function handoffContext(binding: HandoffBinding, expiresAt: string): KemContext {
+  return {
+    purpose: "key-handoff",
+    fields: [
       binding.transactionId,
       binding.accountId,
       binding.clientId,
@@ -69,98 +89,47 @@ function aad(binding: HandoffBinding): Uint8Array {
       binding.destinationOrigin,
       binding.state,
       binding.nonce,
-    ].join("\u001f"),
-  );
+      expiresAt,
+    ],
+  };
 }
 
-export async function fingerprintHandoffPublicKey(
-  publicKey: JsonWebKey,
-): Promise<string> {
-  const canonical = JSON.stringify({
-    crv: publicKey.crv,
-    kty: publicKey.kty,
-    x: publicKey.x,
-    y: publicKey.y,
-  });
-  return base64Url(
-    new Uint8Array(
-      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical)),
-    ),
-  );
-}
-
-async function deriveAesKey(
-  privateKey: CryptoKey,
-  publicKey: CryptoKey,
-  binding: HandoffBinding,
-): Promise<CryptoKey> {
-  const shared = await crypto.subtle.deriveBits(
-    { name: "ECDH", public: publicKey },
-    privateKey,
-    256,
-  );
-  const hkdf = await crypto.subtle.importKey("raw", shared, "HKDF", false, [
-    "deriveKey",
-  ]);
-  return crypto.subtle.deriveKey(
-    {
-      name: "HKDF",
-      hash: "SHA-256",
-      salt: new Uint8Array(
-        await crypto.subtle.digest("SHA-256", aad(binding) as BufferSource),
-      ),
-      info: new TextEncoder().encode("xenode/product-space-key/handoff/v1"),
-    },
-    hkdf,
-    { name: "AES-GCM", length: 256 },
-    false,
-    ["encrypt", "decrypt"],
-  );
-}
-
-export async function generateHandoffKeyPair(): Promise<CryptoKeyPair> {
-  return crypto.subtle.generateKey(
-    { name: "ECDH", namedCurve: "P-256" },
-    false,
-    ["deriveBits"],
-  );
-}
-
-export async function exportHandoffPublicKey(key: CryptoKey): Promise<JsonWebKey> {
-  return crypto.subtle.exportKey("jwk", key);
-}
-
-async function importPublicKey(jwk: JsonWebKey): Promise<CryptoKey> {
-  return crypto.subtle.importKey(
-    "jwk",
-    jwk,
-    { name: "ECDH", namedCurve: "P-256" },
-    false,
-    [],
+export async function fingerprintHandoffPublicKey(publicKey: KemPublicKey): Promise<string> {
+  return encodeBase64Url(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", publicKey.encoded as BufferSource)),
   );
 }
 
 function randomToken(): string {
-  return base64Url(crypto.getRandomValues(new Uint8Array(24)));
+  return encodeBase64Url(crypto.getRandomValues(new Uint8Array(24)));
 }
 
-export function decodeHandoffPublicKey(value: string): JsonWebKey {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(new TextDecoder().decode(fromBase64Url(value)));
-  } catch {
-    throw new Error("Invalid handoff public key");
+export function encodeHandoffDestination(destination: HandoffDestination): string {
+  return `${FRAGMENT_KEY}=${encodeKemPublicKey(destination.publicKey)}.${encodeBase64Url(destination.secret)}`;
+}
+
+/** Reads a broker URL fragment (with or without "#"); null when it carries no destination. */
+export function parseHandoffDestination(fragment: string): HandoffDestination | null {
+  const value = new URLSearchParams(fragment.replace(/^#/u, "")).get(FRAGMENT_KEY);
+  if (!value) return null;
+  const [publicKey, secret, ...rest] = value.split(".");
+  if (!publicKey || !secret || rest.length || !/^[A-Za-z0-9_-]{43}$/u.test(secret)) {
+    throw new Error("Invalid handoff destination");
   }
-  const key = parsed as Partial<JsonWebKey>;
-  if (
-    key.kty !== "EC" ||
-    key.crv !== "P-256" ||
-    typeof key.x !== "string" ||
-    typeof key.y !== "string"
-  ) {
-    throw new Error("Invalid handoff public key");
-  }
-  return key;
+  const secretBytes = decodeBase64Url(secret);
+  if (secretBytes.length !== SECRET_BYTES) throw new Error("Invalid handoff destination");
+  return { publicKey: decodeKemPublicKey(publicKey), secret: secretBytes };
+}
+
+export async function createHandoffRecipient(): Promise<HandoffRecipient> {
+  return {
+    privateKey: await generateKemKeyPair(),
+    secret: crypto.getRandomValues(new Uint8Array(SECRET_BYTES)),
+  };
+}
+
+export function handoffDestinationOf(recipient: HandoffRecipient): HandoffDestination {
+  return { publicKey: recipient.privateKey.publicKey, secret: recipient.secret };
 }
 
 export async function createProductHandoffRequest(args: {
@@ -181,8 +150,8 @@ export async function createProductHandoffRequest(args: {
 }): Promise<PendingHandoff> {
   const accountsOrigin = new URL(args.accountsOrigin).origin;
   const destinationOrigin = new URL(args.destinationOrigin).origin;
-  const destinationKeyPair = await generateHandoffKeyPair();
-  const publicKey = await exportHandoffPublicKey(destinationKeyPair.publicKey);
+  const recipient = await createHandoffRecipient();
+  const destination = handoffDestinationOf(recipient);
   const binding: HandoffBinding = {
     transactionId: randomToken(),
     accountId: args.accountId,
@@ -197,10 +166,6 @@ export async function createProductHandoffRequest(args: {
   for (const [name, value] of Object.entries(binding)) {
     brokerUrl.searchParams.set(name, value);
   }
-  brokerUrl.searchParams.set(
-    "publicKey",
-    base64Url(new TextEncoder().encode(JSON.stringify(publicKey))),
-  );
   if (args.mode === "redirect") {
     brokerUrl.searchParams.set("mode", "redirect");
     // Only ever a same-origin path; the broker re-validates before redirecting.
@@ -212,11 +177,11 @@ export async function createProductHandoffRequest(args: {
   } else if (args.mode === "iframe") {
     brokerUrl.searchParams.set("mode", "iframe");
   }
+  brokerUrl.hash = encodeHandoffDestination(destination);
   return {
     binding,
-    destinationKeyPair,
-    destinationKeyFingerprint:
-      await fingerprintHandoffPublicKey(publicKey),
+    recipient,
+    destinationKeyFingerprint: await fingerprintHandoffPublicKey(destination.publicKey),
     brokerUrl: brokerUrl.toString(),
   };
 }
@@ -249,19 +214,13 @@ export function parseSealedHandoff(value: unknown): SealedHandoff {
     throw new Error("Invalid sealed handoff");
   }
   const sealed = parsed as Partial<SealedHandoff>;
-  const sender = sealed.senderPublicKey as Partial<JsonWebKey> | undefined;
   if (
     !hasBinding(sealed.binding) ||
-    sender?.kty !== "EC" ||
-    sender.crv !== "P-256" ||
-    typeof sender.x !== "string" ||
-    typeof sender.y !== "string" ||
     typeof sealed.destinationKeyFingerprint !== "string" ||
     !/^[A-Za-z0-9_-]{43}$/u.test(sealed.destinationKeyFingerprint) ||
-    typeof sealed.iv !== "string" ||
-    sealed.iv.length !== 16 ||
     typeof sealed.ciphertext !== "string" ||
-    sealed.ciphertext.length < 64 ||
+    !/^[A-Za-z0-9_-]+$/u.test(sealed.ciphertext) ||
+    sealed.ciphertext.length < Math.ceil((KEM_OVERHEAD_BYTES * 4) / 3) ||
     typeof sealed.expiresAt !== "string" ||
     !Number.isFinite(new Date(sealed.expiresAt).getTime())
   ) {
@@ -270,151 +229,35 @@ export function parseSealedHandoff(value: unknown): SealedHandoff {
   return sealed as SealedHandoff;
 }
 
-export async function sealProductSpaceKey(
-  productSpaceKey: Uint8Array,
-  destinationPublicKey: JsonWebKey,
-  binding: HandoffBinding,
-  expiresAt: Date,
-): Promise<SealedHandoff> {
-  if (productSpaceKey.length !== 32) {
-    throw new Error("ProductSpaceKey must be 256 bits");
-  }
-  if (expiresAt.getTime() <= Date.now()) throw new Error("Handoff already expired");
-
-  const sender = await generateHandoffKeyPair();
-  const destination = await importPublicKey(destinationPublicKey);
-  const key = await deriveAesKey(sender.privateKey, destination, binding);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    {
-      name: "AES-GCM",
-      iv: iv as BufferSource,
-      additionalData: aad(binding) as BufferSource,
-      tagLength: 128,
-    },
-    key,
-    productSpaceKey as BufferSource,
-  );
-
-  return {
-    binding: { ...binding },
-    senderPublicKey: await exportHandoffPublicKey(sender.publicKey),
-    destinationKeyFingerprint:
-      await fingerprintHandoffPublicKey(destinationPublicKey),
-    iv: base64Url(iv),
-    ciphertext: base64Url(new Uint8Array(ciphertext)),
-    expiresAt: expiresAt.toISOString(),
-  };
-}
-
-export interface ProductKeyHandoffBundle {
-  productSpaceKey: Uint8Array;
-  sharingPrivateKeyPkcs8?: Uint8Array;
-  sharingPublicKeySpki?: Uint8Array;
-}
-
-type SerializedProductKeyHandoffBundle = {
-  version: 1;
-  productSpaceKey: string;
-  sharingPrivateKeyPkcs8?: string;
-  sharingPublicKeySpki?: string;
-};
-
-function serializeProductKeyBundle(bundle: ProductKeyHandoffBundle): Uint8Array {
-  if (bundle.productSpaceKey.length !== 32) {
-    throw new Error("ProductSpaceKey must be 256 bits");
-  }
-  const hasPrivate = bundle.sharingPrivateKeyPkcs8 !== undefined;
-  const hasPublic = bundle.sharingPublicKeySpki !== undefined;
-  if (hasPrivate !== hasPublic) {
-    throw new Error("Sharing key handoff requires both key halves");
-  }
-  if (
-    (bundle.sharingPrivateKeyPkcs8?.length ?? 0) > 8_192 ||
-    (bundle.sharingPublicKeySpki?.length ?? 0) > 2_048
-  ) {
-    throw new Error("Sharing key handoff is too large");
-  }
-  const serialized: SerializedProductKeyHandoffBundle = {
-    version: 1,
-    productSpaceKey: base64Url(bundle.productSpaceKey),
-    ...(bundle.sharingPrivateKeyPkcs8
-      ? { sharingPrivateKeyPkcs8: base64Url(bundle.sharingPrivateKeyPkcs8) }
-      : {}),
-    ...(bundle.sharingPublicKeySpki
-      ? { sharingPublicKeySpki: base64Url(bundle.sharingPublicKeySpki) }
-      : {}),
-  };
-  return new TextEncoder().encode(JSON.stringify(serialized));
-}
-
-function parseProductKeyBundle(plaintext: Uint8Array): ProductKeyHandoffBundle {
-  let value: Partial<SerializedProductKeyHandoffBundle>;
-  try {
-    value = JSON.parse(new TextDecoder().decode(plaintext)) as Partial<SerializedProductKeyHandoffBundle>;
-  } catch {
-    throw new Error("Invalid product key handoff bundle");
-  }
-  if (
-    value.version !== 1 ||
-    typeof value.productSpaceKey !== "string" ||
-    (value.sharingPrivateKeyPkcs8 === undefined) !==
-      (value.sharingPublicKeySpki === undefined)
-  ) {
-    throw new Error("Invalid product key handoff bundle");
-  }
-  const productSpaceKey = fromBase64Url(value.productSpaceKey);
-  if (productSpaceKey.length !== 32) {
-    throw new Error("ProductSpaceKey must be 256 bits");
-  }
-  return {
-    productSpaceKey,
-    ...(typeof value.sharingPrivateKeyPkcs8 === "string"
-      ? { sharingPrivateKeyPkcs8: fromBase64Url(value.sharingPrivateKeyPkcs8) }
-      : {}),
-    ...(typeof value.sharingPublicKeySpki === "string"
-      ? { sharingPublicKeySpki: fromBase64Url(value.sharingPublicKeySpki) }
-      : {}),
-  };
-}
-
 async function sealHandoffPayload(
   plaintext: Uint8Array,
-  destinationPublicKey: JsonWebKey,
+  destination: HandoffDestination,
   binding: HandoffBinding,
   expiresAt: Date,
 ): Promise<SealedHandoff> {
   if (expiresAt.getTime() <= Date.now()) throw new Error("Handoff already expired");
-  const sender = await generateHandoffKeyPair();
-  const destination = await importPublicKey(destinationPublicKey);
-  const key = await deriveAesKey(sender.privateKey, destination, binding);
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ciphertext = await crypto.subtle.encrypt(
-    {
-      name: "AES-GCM",
-      iv: iv as BufferSource,
-      additionalData: aad(binding) as BufferSource,
-      tagLength: 128,
-    },
-    key,
-    plaintext as BufferSource,
-  );
+  const expiry = expiresAt.toISOString();
   return {
     binding: { ...binding },
-    senderPublicKey: await exportHandoffPublicKey(sender.publicKey),
-    destinationKeyFingerprint: await fingerprintHandoffPublicKey(destinationPublicKey),
-    iv: base64Url(iv),
-    ciphertext: base64Url(new Uint8Array(ciphertext)),
-    expiresAt: expiresAt.toISOString(),
+    destinationKeyFingerprint: await fingerprintHandoffPublicKey(destination.publicKey),
+    ciphertext: encodeBase64Url(
+      await sealToKemKey(
+        plaintext,
+        destination.publicKey,
+        handoffContext(binding, expiry),
+        destination.secret,
+      ),
+    ),
+    expiresAt: expiry,
   };
 }
 
 async function consumeHandoffPayload(
   sealed: SealedHandoff,
-  destinationPrivateKey: CryptoKey,
+  recipient: HandoffRecipient,
   expected: HandoffBinding,
   store: HandoffStore,
-  now = new Date(),
+  now: Date,
 ): Promise<Uint8Array> {
   if (
     JSON.stringify(sealed.binding) !== JSON.stringify(expected) ||
@@ -425,85 +268,94 @@ async function consumeHandoffPayload(
   if (!(await store.consume(expected.transactionId, now))) {
     throw new Error("Handoff already consumed");
   }
-  const senderPublic = await importPublicKey(sealed.senderPublicKey);
-  const key = await deriveAesKey(destinationPrivateKey, senderPublic, expected);
   try {
-    return new Uint8Array(
-      await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: fromBase64Url(sealed.iv) as BufferSource,
-          additionalData: aad(expected) as BufferSource,
-          tagLength: 128,
-        },
-        key,
-        fromBase64Url(sealed.ciphertext) as BufferSource,
-      ),
+    return await openWithKemKey(
+      decodeBase64Url(sealed.ciphertext),
+      recipient.privateKey,
+      handoffContext(expected, sealed.expiresAt),
+      recipient.secret,
     );
   } catch (error) {
     throw new Error("Handoff decryption failed", { cause: error });
   }
 }
 
-export async function sealProductKeyBundle(
-  bundle: ProductKeyHandoffBundle,
-  destinationPublicKey: JsonWebKey,
+export async function sealProductSpaceKey(
+  productSpaceKey: Uint8Array,
+  destination: HandoffDestination,
   binding: HandoffBinding,
   expiresAt: Date,
 ): Promise<SealedHandoff> {
-  return sealHandoffPayload(
-    serializeProductKeyBundle(bundle),
-    destinationPublicKey,
-    binding,
-    expiresAt,
-  );
-}
-
-export async function consumeProductKeyBundle(
-  sealed: SealedHandoff,
-  destinationPrivateKey: CryptoKey,
-  expected: HandoffBinding,
-  store: HandoffStore,
-  now = new Date(),
-): Promise<ProductKeyHandoffBundle> {
-  return parseProductKeyBundle(
-    await consumeHandoffPayload(sealed, destinationPrivateKey, expected, store, now),
-  );
+  if (productSpaceKey.length !== 32) {
+    throw new Error("ProductSpaceKey must be 256 bits");
+  }
+  return sealHandoffPayload(productSpaceKey, destination, binding, expiresAt);
 }
 
 export async function consumeProductSpaceKey(
   sealed: SealedHandoff,
-  destinationPrivateKey: CryptoKey,
+  recipient: HandoffRecipient,
   expected: HandoffBinding,
   store: HandoffStore,
   now = new Date(),
 ): Promise<Uint8Array> {
-  if (
-    JSON.stringify(sealed.binding) !== JSON.stringify(expected) ||
-    new Date(sealed.expiresAt).getTime() <= now.getTime()
-  ) {
-    throw new Error("Handoff binding mismatch or expiry");
+  const key = await consumeHandoffPayload(sealed, recipient, expected, store, now);
+  if (key.length !== 32) {
+    key.fill(0);
+    throw new Error("ProductSpaceKey must be 256 bits");
   }
-  if (!(await store.consume(expected.transactionId, now))) {
-    throw new Error("Handoff already consumed");
-  }
+  return key;
+}
 
-  const senderPublic = await importPublicKey(sealed.senderPublicKey);
-  const key = await deriveAesKey(destinationPrivateKey, senderPublic, expected);
+/** Drive also needs the sharing private key; its public half derives from it. */
+export interface ProductKeyHandoffBundle {
+  productSpaceKey: Uint8Array;
+  sharingPrivateKey: Uint8Array;
+}
+
+const BUNDLE_VERSION = 2;
+const BUNDLE_BYTES = 1 + 32 + KEM_PRIVATE_KEY_BYTES;
+
+export async function sealProductKeyBundle(
+  bundle: ProductKeyHandoffBundle,
+  destination: HandoffDestination,
+  binding: HandoffBinding,
+  expiresAt: Date,
+): Promise<SealedHandoff> {
+  if (bundle.productSpaceKey.length !== 32) {
+    throw new Error("ProductSpaceKey must be 256 bits");
+  }
+  if (bundle.sharingPrivateKey.length !== KEM_PRIVATE_KEY_BYTES) {
+    throw new Error("Invalid sharing private key");
+  }
+  const plaintext = new Uint8Array(BUNDLE_BYTES);
+  plaintext[0] = BUNDLE_VERSION;
+  plaintext.set(bundle.productSpaceKey, 1);
+  plaintext.set(bundle.sharingPrivateKey, 33);
   try {
-    return new Uint8Array(
-      await crypto.subtle.decrypt(
-        {
-          name: "AES-GCM",
-          iv: fromBase64Url(sealed.iv) as BufferSource,
-          additionalData: aad(expected) as BufferSource,
-          tagLength: 128,
-        },
-        key,
-        fromBase64Url(sealed.ciphertext) as BufferSource,
-      ),
-    );
-  } catch (error) {
-    throw new Error("Handoff decryption failed", { cause: error });
+    return await sealHandoffPayload(plaintext, destination, binding, expiresAt);
+  } finally {
+    plaintext.fill(0);
+  }
+}
+
+export async function consumeProductKeyBundle(
+  sealed: SealedHandoff,
+  recipient: HandoffRecipient,
+  expected: HandoffBinding,
+  store: HandoffStore,
+  now = new Date(),
+): Promise<ProductKeyHandoffBundle> {
+  const plaintext = await consumeHandoffPayload(sealed, recipient, expected, store, now);
+  try {
+    if (plaintext.length !== BUNDLE_BYTES || plaintext[0] !== BUNDLE_VERSION) {
+      throw new Error("Invalid product key handoff bundle");
+    }
+    return {
+      productSpaceKey: plaintext.slice(1, 33),
+      sharingPrivateKey: plaintext.slice(33),
+    };
+  } finally {
+    plaintext.fill(0);
   }
 }

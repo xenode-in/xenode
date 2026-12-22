@@ -2,21 +2,26 @@ import { describe, expect, it } from "vitest";
 import {
   decryptFileChunk,
   decryptFileChunks,
+  deriveFileWrappingKey,
+  deriveMetadataKey,
   encryptFileChunks,
   fileChunkCiphertextSizes,
   fileChunkCount,
   fileChunkRange,
   fileCiphertextBytes,
   generateFileKey,
+  generateProductSpaceKey,
   openFileMetadata,
+  openOwnerShareKey,
   sealFileChunk,
   sealFileMetadata,
+  sealOwnerShareKey,
   unwrapFileKey,
   unwrapFileKeyForShare,
-  unwrapFileKeyForUser,
+  unwrapPersonalFileKey,
   wrapFileKey,
   wrapFileKeyForShare,
-  wrapFileKeyForUser,
+  wrapPersonalFileKey,
   type FileContext,
 } from "../src";
 
@@ -165,16 +170,30 @@ describe("file key wraps", () => {
     expect(reopened.extractable).toBe(true);
     await expect(unwrapFileKeyForShare(shared.wrappedKey, shared.iv, shareKey, other)).rejects.toThrow();
 
-    const account = await crypto.subtle.generateKey(
-      { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-      false,
-      ["encrypt", "decrypt"],
-    );
-    const forUser = await wrapFileKeyForUser(key, account.publicKey, file);
-    const mine = await unwrapFileKeyForUser(forUser, account.privateKey, file);
+    const personalKey = await deriveFileWrappingKey(generateProductSpaceKey(), "drive", "space_1");
+    const wrapped = await wrapPersonalFileKey(key, personalKey, file);
+    const mine = await unwrapPersonalFileKey(wrapped, personalKey, file);
     const blob = await sealFileChunk(bytes(5), key, file, 0, 1);
     expect(new Uint8Array(await decryptFileChunk(blob.ciphertext, mine, blob.iv, file, 0, 1)))
       .toEqual(new Uint8Array(bytes(5)));
-    await expect(unwrapFileKeyForUser(forUser, account.privateKey, other)).rejects.toThrow();
+    await expect(unwrapPersonalFileKey(wrapped, personalKey, other)).rejects.toThrow();
+    await expect(unwrapPersonalFileKey(wrapped.slice(1), personalKey, file)).rejects.toThrow();
+  });
+
+  it("seals an owner's copy of a link key to its token, apart from file keys", async () => {
+    const productKey = generateProductSpaceKey();
+    const personalKey = await deriveFileWrappingKey(productKey, "drive", "space_1");
+    const shareKey = crypto.getRandomValues(new Uint8Array(32));
+    const sealed = await sealOwnerShareKey(shareKey, personalKey, "token_1");
+    expect(await openOwnerShareKey(sealed, personalKey, "token_1")).toEqual(shareKey);
+    await expect(openOwnerShareKey(sealed, personalKey, "token_2")).rejects.toThrow();
+    await expect(unwrapPersonalFileKey(sealed, personalKey, file)).rejects.toThrow();
+    // Another Space's or purpose's key derived from the same root opens nothing.
+    for (const wrong of [
+      await deriveFileWrappingKey(productKey, "drive", "space_2"),
+      await deriveMetadataKey(productKey, "drive", "space_1"),
+    ]) {
+      await expect(openOwnerShareKey(sealed, wrong, "token_1")).rejects.toThrow();
+    }
   });
 });

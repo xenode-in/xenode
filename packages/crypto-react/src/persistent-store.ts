@@ -127,14 +127,9 @@ export async function clearPersistedKeys(productId: string): Promise<void> {
 }
 
 /**
- * A separate IndexedDB database for short-lived, structured-cloneable values
- * that must survive a full-page navigation — specifically the redirect-based key
- * handoff's pending request (its binding + NON-EXTRACTABLE ephemeral ECDH
- * keypair). Kept apart from the product-key store so signing out (which clears
- * the key store) and consuming a handoff (which clears this) don't interfere.
- *
- * The ephemeral private key is non-extractable, so persisting it here never puts
- * usable raw key bytes on disk; it is deleted the moment the handoff is consumed.
+ * An earlier redirect handoff kept its pending request in this database. A
+ * request now holds raw one-time secrets, so it stays in memory and this only
+ * clears what an old build left behind.
  */
 const PENDING_STORE = "pending";
 
@@ -168,44 +163,6 @@ function pendingTx<T>(
     request.onerror = () => reject(request.error);
     transaction.onabort = () => reject(transaction.error);
   });
-}
-
-/** Persist the in-flight redirect handoff for a product. Best-effort. */
-export async function savePendingHandoff(
-  productId: string,
-  value: unknown,
-): Promise<void> {
-  if (!isBrowser()) return;
-  try {
-    const db = await openPendingDb(productId);
-    try {
-      await pendingTx(db, "readwrite", (store) => store.put(value, "current"));
-    } finally {
-      db.close();
-    }
-  } catch {
-    /* best-effort */
-  }
-}
-
-/** Load the in-flight redirect handoff for a product, or null. */
-export async function loadPendingHandoff(
-  productId: string,
-): Promise<unknown | null> {
-  if (!isBrowser()) return null;
-  try {
-    const db = await openPendingDb(productId);
-    try {
-      const value = await pendingTx<unknown>(db, "readonly", (store) =>
-        store.get("current"),
-      );
-      return value ?? null;
-    } finally {
-      db.close();
-    }
-  } catch {
-    return null;
-  }
 }
 
 /** Remove the in-flight redirect handoff for a product. */

@@ -1,3 +1,4 @@
+import { deriveFileWrappingKey } from "@xenode/crypto-core";
 import { describe, expect, it } from "vitest";
 import {
   decryptFileContent,
@@ -20,23 +21,18 @@ const CHUNK = 2 * 1024 * 1024;
 const bytes = (length: number, seed = 1) =>
   Uint8Array.from({ length }, (_, index) => (index * 31 + seed) % 251);
 
-async function rsaPair() {
-  return (await crypto.subtle.generateKey(
-    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    false,
-    ["encrypt", "decrypt"],
-  )) as CryptoKeyPair;
-}
+const newPersonalKey = () =>
+  deriveFileWrappingKey(crypto.getRandomValues(new Uint8Array(32)), "drive", SPACE);
 
 const plain = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 
 describe("Drive file content binding", () => {
   it("opens a personal file only under its own object id", async () => {
-    const keys = await rsaPair();
-    const target = { wrappedBy: "user", publicKey: keys.publicKey } as const;
+    const personalKey = await newPersonalKey();
+    const target = { wrappedBy: "user", personalKey } as const;
     const a = await encryptFileBlob(new Blob([bytes(300, 1)]), A, target);
     const b = await encryptFileBlob(new Blob([bytes(300, 2)]), B, target);
-    const unlock = { privateKey: keys.privateKey };
+    const unlock = { personalKey };
 
     const keyA = await unwrapStoredFileKey(a, A, unlock);
     expect(await plain(await decryptFileContent(await a.ciphertext.arrayBuffer(), keyA, a, A, "x")))
@@ -72,11 +68,11 @@ describe("Drive file content binding", () => {
   });
 
   it("rejects reordered, truncated and transplanted multipart chunks", async () => {
-    const keys = await rsaPair();
-    const target = { wrappedBy: "user", publicKey: keys.publicKey } as const;
+    const personalKey = await newPersonalKey();
+    const target = { wrappedBy: "user", personalKey } as const;
     const size = 2 * CHUNK + 1000;
     const a = await encryptFileParts(new Blob([bytes(size)]), A, CHUNK, target);
-    const key = await unwrapStoredFileKey(a, A, { privateKey: keys.privateKey });
+    const key = await unwrapStoredFileKey(a, A, { personalKey });
     const layout = { chunkIvs: a.chunkIvs, chunkSize: CHUNK };
     const whole = (parts: ArrayBuffer[]) => new Blob(parts).arrayBuffer();
 
@@ -95,9 +91,9 @@ describe("Drive file content binding", () => {
   });
 
   it("keeps revisions and share wraps bound to the same file", async () => {
-    const keys = await rsaPair();
-    const a = await encryptFileBlob(new Blob([bytes(10)]), A, { wrappedBy: "user", publicKey: keys.publicKey });
-    const key = await unwrapStoredFileKey(a, A, { privateKey: keys.privateKey }, true);
+    const personalKey = await newPersonalKey();
+    const a = await encryptFileBlob(new Blob([bytes(10)]), A, { wrappedBy: "user", personalKey });
+    const key = await unwrapStoredFileKey(a, A, { personalKey }, true);
 
     const revision = await encryptFileRevision(bytes(20, 9).slice().buffer, key, A);
     expect(await plain(await decryptFileContent(revision.ciphertext, key, revision, A, "x")))

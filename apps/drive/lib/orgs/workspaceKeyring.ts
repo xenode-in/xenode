@@ -1,6 +1,6 @@
 "use client";
 
-import { deriveMetadataKey, deriveUploadJournalKey } from "@xenode/crypto-core";
+import { deriveMetadataKey, deriveUploadJournalKey, type KemPrivateKey } from "@xenode/crypto-core";
 import { organizationSpaceId, teamSpaceId } from "@xenode/spaces/ids";
 import { unwrapSpaceKeyring } from "./spaceKeyClient";
 
@@ -28,11 +28,11 @@ export interface WorkspaceKeyring {
 export interface WorkspaceKeyringScope {
   orgId: string;
   teamId?: string | null;
-  privateKey: CryptoKey;
+  privateKey: KemPrivateKey;
 }
 
 // One load per vault key and Space, shared by every row, preview and loader.
-const keyrings = new WeakMap<CryptoKey, Map<string, Promise<WorkspaceKeyring>>>();
+const keyrings = new WeakMap<KemPrivateKey, Map<string, Promise<WorkspaceKeyring>>>();
 
 export function workspaceSpaceId(orgId: string, teamId?: string | null): string {
   return teamId ? teamSpaceId(orgId, teamId) : organizationSpaceId(orgId);
@@ -72,7 +72,7 @@ export async function keyringWithVersion(
 }
 
 /** Drop a cached keyring, e.g. after the server refused a stale version. */
-export function forgetWorkspaceKeyring(privateKey: CryptoKey, spaceId: string): void {
+export function forgetWorkspaceKeyring(privateKey: KemPrivateKey, spaceId: string): void {
   keyrings.get(privateKey)?.delete(spaceId);
 }
 

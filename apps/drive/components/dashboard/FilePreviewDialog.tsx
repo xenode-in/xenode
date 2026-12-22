@@ -40,6 +40,7 @@ import {
   unwrapStoredFileKey,
   unwrapUserFileKey,
 } from "@/lib/crypto/fileEncryption";
+import { buildShareKey } from "@/lib/crypto/directShare";
 import { fromB64 } from "@/lib/crypto/utils";
 import { getCachedResponse, storeCachedStream } from "@/lib/cache/previewCache";
 import { useVideoStream, VideoStreamOptions } from "@/hooks/useVideoStream";
@@ -433,7 +434,7 @@ const ChunkedStreamPlayer = ({
   onReady,
   audioTracks,
   dek,
-  privateKey,
+  personalKey,
   metadataKey,
 }: {
   opts: VideoStreamOptions;
@@ -442,7 +443,7 @@ const ChunkedStreamPlayer = ({
   onReady?: () => void;
   audioTracks?: SidecarAudioTrack[];
   dek?: CryptoKey | null;
-  privateKey?: CryptoKey | null;
+  personalKey?: CryptoKey | null;
   metadataKey?: CryptoKey | null;
 }) => {
   // Read lazily by the stream to pace buffering; never gates its start.
@@ -481,7 +482,7 @@ const ChunkedStreamPlayer = ({
       onReady={onReady}
       audioTracks={audioTracks}
       dek={dek}
-      privateKey={privateKey}
+      personalKey={personalKey}
       metadataKey={metadataKey}
     />
   );
@@ -494,7 +495,7 @@ const MediaPlayer = ({
   onMediaElement,
   audioTracks,
   dek,
-  privateKey,
+  personalKey,
   metadataKey,
 }: {
   url: string;
@@ -503,7 +504,7 @@ const MediaPlayer = ({
   onMediaElement?: (element: HTMLMediaElement | null) => void;
   audioTracks?: SidecarAudioTrack[];
   dek?: CryptoKey | null;
-  privateKey?: CryptoKey | null;
+  personalKey?: CryptoKey | null;
   metadataKey?: CryptoKey | null;
 }) => {
   const isAudio = type.startsWith("audio/");
@@ -526,7 +527,7 @@ const MediaPlayer = ({
     videoElement: mediaElement,
     audioTracks: audioTracks ?? [],
     dek: dek ?? null,
-    privateKey,
+    personalKey,
     metadataKey,
   });
 
@@ -781,6 +782,7 @@ export function FilePreviewDialog({
   const cryptoControl = useOptionalCrypto();
   const downloadControl = useOptionalDownload();
 
+  const personalKey = cryptoControl?.personalKey;
   const privateKey = cryptoControl?.privateKey;
   const workspace = useOptionalWorkspace();
   const workspaceSpaceKey = useWorkspaceSpaceKey();
@@ -844,7 +846,7 @@ export function FilePreviewDialog({
     previewContentType.startsWith("video/") || previewMediaCategory === "video";
 
   const isLockedOut =
-    !sharedToken && !directShareId && file?.isEncrypted && !privateKey;
+    !sharedToken && !directShareId && file?.isEncrypted && !personalKey;
 
   const inspectForPreview = useCallback(
     async (
@@ -1168,18 +1170,7 @@ export function FilePreviewDialog({
             : (data.contentType ?? file.contentType);
 
         if (directShareId && directShareWrappedKey && privateKey) {
-          const rawShareKey = await crypto.subtle.decrypt(
-            { name: "RSA-OAEP" },
-            privateKey,
-            fromB64(directShareWrappedKey).buffer as ArrayBuffer,
-          );
-          shareKeyObj = await crypto.subtle.importKey(
-            "raw",
-            rawShareKey,
-            { name: "AES-GCM" },
-            false,
-            ["decrypt", "unwrapKey"],
-          );
+          shareKeyObj = await buildShareKey(directShareWrappedKey, privateKey, fileId);
         }
 
         if (sharedToken && shareKey) {
@@ -1328,7 +1319,7 @@ export function FilePreviewDialog({
             ) {
               return;
             }
-            if (!privateKey) setModalOpen(true);
+            if (!personalKey) setModalOpen(true);
             throw new Error("Workspace key unavailable. Please unlock first.");
           }
           const rawKey = await workspaceSpaceKey.rawKeyFor(data.spaceKeyVersion);
@@ -1340,8 +1331,8 @@ export function FilePreviewDialog({
             { fileId, spaceId: String(data.spaceId), spaceKeyVersion: data.spaceKeyVersion },
             true,
           );
-        } else if (privateKey) {
-          fileKey = await unwrapUserFileKey(data.encryptedDEK, privateKey, fileId, true);
+        } else if (personalKey) {
+          fileKey = await unwrapUserFileKey(data.encryptedDEK, personalKey, fileId, true);
         } else if (sharedToken) {
           // If we are in shared mode but lack a key, just wait for it (it might be coming from a hash sync)
           if (!shareKey) return;
@@ -1553,6 +1544,7 @@ export function FilePreviewDialog({
   }, [
     isOpen,
     file,
+    personalKey,
     privateKey,
     isLockedOut,
     setModalOpen,
@@ -1643,7 +1635,7 @@ export function FilePreviewDialog({
           return;
         }
         const dek = await unwrapStoredFileKey(data, file.id, {
-          privateKey,
+          personalKey,
           rawSpaceKeyFor: workspaceSpaceKey.rawKeyFor,
         });
         let buf: ArrayBuffer;
@@ -1717,7 +1709,7 @@ export function FilePreviewDialog({
     sharedItemId,
     directShareId,
     file,
-    privateKey,
+    personalKey,
     decryptedContentType,
     workspace,
     workspaceSpaceKey.rawKeyFor,
@@ -1839,7 +1831,7 @@ export function FilePreviewDialog({
           encryptedName: file.encryptedName,
         },
         !!file.isEncrypted,
-        privateKey,
+        personalKey,
         activeMetadataKey,
       );
     } catch (err: unknown) {
@@ -1883,7 +1875,7 @@ export function FilePreviewDialog({
             onReady={() => setIsVideoPreparing(false)}
             audioTracks={audioTracks}
             dek={streamDek}
-            privateKey={privateKey}
+            personalKey={personalKey}
             metadataKey={activeMetadataKey}
           />
         );
@@ -1907,7 +1899,7 @@ export function FilePreviewDialog({
               onReady={() => setIsVideoPreparing(false)}
               audioTracks={audioTracks}
               dek={streamDek}
-              privateKey={privateKey}
+              personalKey={personalKey}
               metadataKey={activeMetadataKey}
             />
           );

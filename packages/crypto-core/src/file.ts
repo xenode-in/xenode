@@ -1,4 +1,4 @@
-import { utf8 } from "./encoding";
+import { concatBytes, utf8 } from "./encoding";
 
 /**
  * Authenticated file content format, version 1.
@@ -67,8 +67,10 @@ function spaceKeyData(context: SpaceFileKeyContext): BufferSource {
   ]) as BufferSource;
 }
 
-const userKeyLabel = (context: FileContext) =>
-  additionalData("user-key", [context.fileId]) as BufferSource;
+const personalKeyData = (context: FileContext) =>
+  additionalData("personal-key", [context.fileId]) as BufferSource;
+const ownerShareKeyData = (token: string) =>
+  additionalData("owner-share-key", [token]) as BufferSource;
 const shareKeyData = (context: FileContext) =>
   additionalData("share-key", [context.fileId]) as BufferSource;
 
@@ -330,42 +332,70 @@ export async function unwrapFileKeyForShare(
 }
 
 /**
- * Wraps a file key to an account's RSA-OAEP public key (`encrypt` usage); the
- * OAEP label binds the file.
+ * Wraps a personal file key under the owner's file-wrapping key
+ * (`deriveFileWrappingKey`). Purely symmetric: an owner never needs public-key
+ * encryption to reach their own files. Returns IV followed by ciphertext.
  */
-export async function wrapFileKeyForUser(
+export async function wrapPersonalFileKey(
   fileKey: CryptoKey,
-  publicKey: CryptoKey,
+  wrappingKey: CryptoKey,
   context: FileContext,
 ): Promise<Uint8Array> {
-  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", fileKey));
-  try {
-    return new Uint8Array(
-      await crypto.subtle.encrypt({ name: "RSA-OAEP", label: userKeyLabel(context) }, publicKey, raw),
-    );
-  } finally {
-    raw.fill(0);
-  }
+  const { wrappedKey, iv } = await wrapUnderAesKey(fileKey, wrappingKey, personalKeyData(context));
+  return concatBytes(iv, wrappedKey);
 }
 
-/** Opens a user wrap with the account's RSA-OAEP private key (`decrypt` usage). */
-export async function unwrapFileKeyForUser(
-  wrappedKey: Uint8Array,
-  privateKey: CryptoKey,
+export async function unwrapPersonalFileKey(
+  wrapped: Uint8Array,
+  wrappingKey: CryptoKey,
   context: FileContext,
   extractable = false,
 ): Promise<CryptoKey> {
-  const raw = new Uint8Array(
+  if (wrapped.byteLength !== IV_BYTES + 32 + TAG_BYTES) throw new Error("Invalid personal file key");
+  return unwrapUnderAesKey(
+    wrapped.slice(IV_BYTES),
+    wrapped.slice(0, IV_BYTES),
+    wrappingKey,
+    personalKeyData(context),
+    extractable,
+  );
+}
+
+/**
+ * Seals a link's share key for its owner, bound to the link token, so the
+ * owner can copy the link again. Returns IV followed by ciphertext.
+ */
+export async function sealOwnerShareKey(
+  shareKey: Uint8Array,
+  wrappingKey: CryptoKey,
+  token: string,
+): Promise<Uint8Array> {
+  if (shareKey.byteLength !== 32) throw new Error("Share keys must be 256 bits");
+  const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+  const sealed = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: ownerShareKeyData(token), tagLength: 128 },
+    wrappingKey,
+    shareKey as BufferSource,
+  );
+  return concatBytes(iv, new Uint8Array(sealed));
+}
+
+export async function openOwnerShareKey(
+  sealed: Uint8Array,
+  wrappingKey: CryptoKey,
+  token: string,
+): Promise<Uint8Array> {
+  if (sealed.byteLength !== IV_BYTES + 32 + TAG_BYTES) throw new Error("Invalid owner share key");
+  return new Uint8Array(
     await crypto.subtle.decrypt(
-      { name: "RSA-OAEP", label: userKeyLabel(context) },
-      privateKey,
-      wrappedKey as BufferSource,
+      {
+        name: "AES-GCM",
+        iv: sealed.slice(0, IV_BYTES),
+        additionalData: ownerShareKeyData(token),
+        tagLength: 128,
+      },
+      wrappingKey,
+      sealed.slice(IV_BYTES),
     ),
   );
-  try {
-    if (raw.byteLength !== 32) throw new Error("File keys must be 256 bits");
-    return await crypto.subtle.importKey("raw", raw, FILE_KEY_ALGORITHM, extractable, FILE_KEY_USAGES);
-  } finally {
-    raw.fill(0);
-  }
 }

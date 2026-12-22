@@ -134,7 +134,7 @@ describe("org collaboration browse + star", () => {
     expect(body.shares[0].type).toBe("direct");
     // The "viewer" access type surfaces as the "viewer" role.
     expect(body.shares[0].role).toBe("viewer");
-    // The recipient gets their OWN wrapped share key (RSA-encrypted to them) so
+    // The recipient gets their OWN wrapped share key (sealed to their public key) so
     // the client can decrypt the file — same contract as /api/direct-shares/[id].
     expect(body.shares[0].wrappedShareKey).toBe("k");
   });

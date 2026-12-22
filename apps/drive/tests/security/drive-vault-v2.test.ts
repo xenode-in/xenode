@@ -6,34 +6,25 @@ import {
   encryptMetadataString,
   unwrapUserFileKey,
 } from "@/lib/crypto/fileEncryption";
-import { deriveMetadataKey } from "@xenode/crypto-core";
+import { deriveFileWrappingKey, deriveMetadataKey } from "@xenode/crypto-core";
 
 describe("Drive Vault v2 crypto", () => {
   it("round-trips file content and HKDF-derived metadata without an ARK", async () => {
-    const sharingKeys = (await crypto.subtle.generateKey(
-      {
-        name: "RSA-OAEP",
-        modulusLength: 2048,
-        publicExponent: new Uint8Array([1, 0, 1]),
-        hash: "SHA-256",
-      },
-      false,
-      ["encrypt", "decrypt"],
-    )) as CryptoKeyPair;
     const productSpaceKey = crypto.getRandomValues(new Uint8Array(32));
     const metadataKey = await deriveMetadataKey(
       productSpaceKey,
       "drive",
       "personal:account_1",
     );
+    const personalKey = await deriveFileWrappingKey(productSpaceKey, "drive", "personal:account_1");
     const plaintext = new TextEncoder().encode("Drive Vault v2 round-trip");
     const fileId = "65f000000000000000000001";
     const encrypted = await encryptFileBlob(
       new File([plaintext], "private.txt", { type: "text/plain" }),
       fileId,
-      { wrappedBy: "user", publicKey: sharingKeys.publicKey },
+      { wrappedBy: "user", personalKey },
     );
-    const fileKey = await unwrapUserFileKey(encrypted.encryptedDEK, sharingKeys.privateKey, fileId);
+    const fileKey = await unwrapUserFileKey(encrypted.encryptedDEK, personalKey, fileId);
     const opened = await decryptFileContent(
       await encrypted.ciphertext.arrayBuffer(),
       fileKey,

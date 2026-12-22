@@ -11,7 +11,7 @@ const faqs = [
   },
   {
     q: "What encryption standard do you use?",
-    a: "AES-256 client-side encryption with end-to-end key management. Your key is derived from your password and never transmitted in plaintext.",
+    a: "Every file is encrypted with AES-256 on your device. When you share with another person, we combine two kinds of encryption, X25519 and ML-KEM-1024, so it is built to withstand future quantum computers too. Your password never unlocks anything on our servers.",
   },
   {
     q: "What happens if I lose my password?",

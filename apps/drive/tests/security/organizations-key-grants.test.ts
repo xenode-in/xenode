@@ -143,7 +143,7 @@ describe("organization product keys", () => {
     expect(body.keys[0].wrappedKey).toBe("wrapped-for-user-1");
     expect(body.keys[0].memberAccountId).toBe("user_1");
     expect(body.keys[0].keyVersion).toBe(2);
-    expect(body.keys[0].algorithm).toBe("RSA-OAEP-256");
+    expect(body.keys[0].algorithm).toBe("X25519-MLKEM1024-A256GCM");
   });
 
   it("allows owners and admins to store ciphertext keys for org members", async () => {

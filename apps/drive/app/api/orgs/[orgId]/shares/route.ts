@@ -24,7 +24,7 @@ interface RouteParams {
  *    share — "what's shared out of the org".
  *  - `with-me` (any member, incl. guests): direct shares where the caller is a
  *    recipient — the guest's primary surface. Returns the caller's OWN encrypted
- *    key package (`wrappedShareKey` is RSA-encrypted to them; name/DEK are AES
+ *    key package (`wrappedShareKey` is sealed to their public key; name/DEK are AES
  *    ciphertext) so the client can decrypt and preview. No plaintext, and never
  *    another recipient's key.
  * The `shared` scope stays metadata-only (ids/counts/type).

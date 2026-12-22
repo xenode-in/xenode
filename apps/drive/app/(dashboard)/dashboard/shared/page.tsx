@@ -63,12 +63,12 @@ import {
   unwrapStoredFileKey,
   wrapShareFileKey,
 } from "@/lib/crypto/fileEncryption";
-import { fromB64 } from "@/lib/crypto/utils";
 import {
   bytesToBase64Url,
   decryptOwnerShareKey,
   encryptShareKeyForOwner,
   importShareKey,
+  wrapShareKeyForRecipient,
 } from "@/lib/crypto/shareKey";
 
 interface SharedObject {
@@ -83,9 +83,12 @@ interface SharedObject {
 }
 
 /** A bundle's share key, recovered from the copy wrapped to the owner. */
-async function bundleShareKey(row: { ownerEncryptedShareKey?: string }, privateKey: CryptoKey) {
-  if (!row.ownerEncryptedShareKey) throw new Error("This bundle link is missing its stored key");
-  return importShareKey(await decryptOwnerShareKey(row.ownerEncryptedShareKey, privateKey), [
+async function bundleShareKey(
+  row: { ownerEncryptedShareKey?: string; token?: string },
+  personalKey: CryptoKey,
+) {
+  if (!row.ownerEncryptedShareKey || !row.token) throw new Error("This bundle link is missing its stored key");
+  return importShareKey(await decryptOwnerShareKey(row.ownerEncryptedShareKey, personalKey, row.token), [
     "encrypt",
     "decrypt",
   ]);
@@ -161,10 +164,6 @@ interface RecipientLookup {
   publicKey: string;
 }
 
-function bytesToB64(buf: ArrayBuffer | Uint8Array): string {
-  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-  return btoa(String.fromCharCode(...bytes));
-}
 
 function parseEmails(input: string) {
   return Array.from(
@@ -197,7 +196,7 @@ export default function SharedPage() {
   const [decryptedNames, setDecryptedNames] = useState<Record<string, string>>(
     {},
   );
-  const { isUnlocked, metadataKey, privateKey, publicKey, setModalOpen } = useCrypto();
+  const { isUnlocked, metadataKey, personalKey, setModalOpen } = useCrypto();
 
   const fetchShares = useCallback(async () => {
     try {
@@ -292,11 +291,11 @@ export default function SharedPage() {
     const run = async () => {
       const nextNames: Record<string, string> = {};
       for (const row of rows) {
-        if (row.isBundle && row.shareEncryptedBundleName && row.token && privateKey) {
+        if (row.isBundle && row.shareEncryptedBundleName && row.token && personalKey) {
           try {
             nextNames[row.id] = await decryptWithShareKey(
               row.shareEncryptedBundleName,
-              await bundleShareKey(row, privateKey),
+              await bundleShareKey(row, personalKey),
               { fileId: row.token, purpose: "name" },
             );
           } catch {
@@ -332,10 +331,10 @@ export default function SharedPage() {
     return () => {
       cancelled = true;
     };
-  }, [rows, isUnlocked, metadataKey, privateKey]);
+  }, [rows, isUnlocked, metadataKey, personalKey]);
 
   async function getOwnerFileKey(fileId: string) {
-    if (!privateKey) {
+    if (!personalKey) {
       setModalOpen(true);
       throw new Error("Unlock your vault to update encrypted sharing");
     }
@@ -346,7 +345,7 @@ export default function SharedPage() {
 
     return {
       // Personal files only; extractable so it can be re-wrapped for the share.
-      fileKey: await unwrapStoredFileKey(data, fileId, { privateKey }, true),
+      fileKey: await unwrapStoredFileKey(data, fileId, { personalKey }, true),
       encryptedName: data.encryptedName,
       encryptedContentType: data.encryptedContentType,
     };
@@ -370,10 +369,12 @@ export default function SharedPage() {
       ...(await wrapShareFileKey(fileKey, shareKeyObj, row.objectId._id)),
     };
 
-    if (publicKey) {
+    if (row.token) {
+      if (!personalKey) throw new Error("Unlock your vault to update encrypted sharing");
       packageData.ownerEncryptedShareKey = await encryptShareKeyForOwner(
         shareKeyRaw,
-        publicKey,
+        personalKey,
+        row.token,
       );
     }
 
@@ -444,16 +445,17 @@ export default function SharedPage() {
       if (needsShareKey) {
         let shareKeyRaw: Uint8Array;
         if (row.ownerEncryptedShareKey) {
-          if (!privateKey) {
+          if (!personalKey) {
             setModalOpen(true);
             throw new Error("Unlock your vault to copy this encrypted link");
           }
           shareKeyRaw = await decryptOwnerShareKey(
             row.ownerEncryptedShareKey,
-            privateKey,
+            personalKey,
+            row.token,
           );
         } else if (!row.isBundle) {
-          if (!publicKey) {
+          if (!personalKey) {
             setModalOpen(true);
             throw new Error("Unlock your vault to refresh this encrypted link");
           }
@@ -564,14 +566,14 @@ export default function SharedPage() {
 
     setSaving(true);
     try {
-      if (!privateKey) {
+      if (!personalKey) {
         setModalOpen(true);
         throw new Error("Unlock your vault to rename this bundle");
       }
       // The name is sealed for the link token under the bundle's share key.
       const shareEncryptedBundleName = await encryptWithShareKey(
         bundleNameInput.trim() || `${bundleItemIds.size} shared files`,
-        await bundleShareKey(bundleRow, privateKey),
+        await bundleShareKey(bundleRow, personalKey),
         { fileId: bundleRow.token, purpose: "name" },
       );
       const res = await fetch(`/api/share/${bundleRow.token}`, {
@@ -649,22 +651,11 @@ export default function SharedPage() {
             async (recipient) => {
               let wrappedShareKey = "";
               if (usersRow.objectId.isEncrypted && shareKeyRaw) {
-                const recipientPublicKey = await crypto.subtle.importKey(
-                  "spki",
-                  fromB64(recipient.publicKey).buffer as ArrayBuffer,
-                  { name: "RSA-OAEP", hash: "SHA-256" },
-                  false,
-                  ["encrypt"],
+                wrappedShareKey = await wrapShareKeyForRecipient(
+                  shareKeyRaw,
+                  recipient.publicKey,
+                  usersRow.objectId._id,
                 );
-                const wrapped = await crypto.subtle.encrypt(
-                  { name: "RSA-OAEP" },
-                  recipientPublicKey,
-                  shareKeyRaw.buffer.slice(
-                    shareKeyRaw.byteOffset,
-                    shareKeyRaw.byteOffset + shareKeyRaw.byteLength,
-                  ) as ArrayBuffer,
-                );
-                wrappedShareKey = bytesToB64(wrapped);
               }
 
               return {

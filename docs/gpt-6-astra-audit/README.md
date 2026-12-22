@@ -65,3 +65,5 @@ Paths in the reports are repository-relative unless explicitly identified as ins
 - [42 — Photos lifecycle and API origin boundary](42-photos-lifecycle.md)
 
 - [43 — Accounts Vault browser trust](43-vault-device-trust.md)
+
+- [44 — Post-quantum encryption](44-post-quantum-encryption.md)

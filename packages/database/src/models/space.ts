@@ -79,7 +79,7 @@ export interface SpaceProductKeyRecord {
   keyVersion: number;
   memberAccountId: string;
   formatVersion: 2;
-  algorithm: "AES-256-GCM" | "RSA-OAEP-256";
+  algorithm: "AES-256-GCM" | "X25519-MLKEM1024-A256GCM";
   ciphertext: string;
   iv?: string;
   aadVersion: number;
@@ -105,7 +105,7 @@ const spaceProductKeySchema = new Schema<SpaceProductKeyRecord>(
     formatVersion: { type: Number, enum: [2], required: true },
     algorithm: {
       type: String,
-      enum: ["AES-256-GCM", "RSA-OAEP-256"],
+      enum: ["AES-256-GCM", "X25519-MLKEM1024-A256GCM"],
       required: true,
     },
     ciphertext: { type: String, required: true },

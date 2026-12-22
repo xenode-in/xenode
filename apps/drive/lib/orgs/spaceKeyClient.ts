@@ -1,20 +1,12 @@
 "use client";
 
-export function bytesToBase64(bytes: ArrayBuffer | Uint8Array): string {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let binary = "";
-  for (const byte of view) binary += String.fromCharCode(byte);
-  return btoa(binary);
-}
-
-export function base64ToBytes(value: string): Uint8Array {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-}
+import {
+  decodeKemPublicKey,
+  openKeyWithKemKey,
+  sealKeyToKemKey,
+  type KemPrivateKey,
+  type KemPublicKey,
+} from "@xenode/crypto-core";
 
 export function generateOrgSpaceKey(): Uint8Array {
   const raw = new Uint8Array(32);
@@ -22,53 +14,26 @@ export function generateOrgSpaceKey(): Uint8Array {
   return raw;
 }
 
-export async function wrapSpaceKeyForPublicKey(args: {
+const grantContext = (keyVersion: number) =>
+  ({ purpose: "space-key", fields: [String(keyVersion)] }) as const;
+
+/** Seals one Space key version to a member's published key. */
+export function wrapSpaceKey(args: {
   rawSpaceKey: Uint8Array;
-  recipientPublicKey: string;
+  recipient: string | KemPublicKey;
+  keyVersion: number;
 }): Promise<string> {
-  const publicKey = await crypto.subtle.importKey(
-    "spki",
-    base64ToBytes(args.recipientPublicKey).buffer as ArrayBuffer,
-    { name: "RSA-OAEP", hash: "SHA-256" },
-    false,
-    ["encrypt"],
-  );
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "RSA-OAEP" },
-    publicKey,
-    args.rawSpaceKey.buffer.slice(
-      args.rawSpaceKey.byteOffset,
-      args.rawSpaceKey.byteOffset + args.rawSpaceKey.byteLength,
-    ) as ArrayBuffer,
-  );
-  return bytesToBase64(ciphertext);
+  const recipient =
+    typeof args.recipient === "string" ? decodeKemPublicKey(args.recipient) : args.recipient;
+  return sealKeyToKemKey(args.rawSpaceKey, recipient, grantContext(args.keyVersion));
 }
 
-export async function wrapSpaceKeyForCryptoKey(args: {
-  rawSpaceKey: Uint8Array;
-  publicKey: CryptoKey;
-}): Promise<string> {
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: "RSA-OAEP" },
-    args.publicKey,
-    args.rawSpaceKey.buffer.slice(
-      args.rawSpaceKey.byteOffset,
-      args.rawSpaceKey.byteOffset + args.rawSpaceKey.byteLength,
-    ) as ArrayBuffer,
-  );
-  return bytesToBase64(ciphertext);
-}
-
-export async function unwrapSpaceKeyGrant(args: {
+export function unwrapSpaceKeyGrant(args: {
   wrappedSpaceKey: string;
-  privateKey: CryptoKey;
+  privateKey: KemPrivateKey;
+  keyVersion: number;
 }): Promise<Uint8Array> {
-  const plaintext = await crypto.subtle.decrypt(
-    { name: "RSA-OAEP" },
-    args.privateKey,
-    base64ToBytes(args.wrappedSpaceKey).buffer as ArrayBuffer,
-  );
-  return new Uint8Array(plaintext);
+  return openKeyWithKemKey(args.wrappedSpaceKey, args.privateKey, grantContext(args.keyVersion));
 }
 
 export interface SpaceKeyringEntry {
@@ -79,7 +44,7 @@ export interface SpaceKeyringEntry {
 /** Unwrap every Space key version this member holds, newest first. */
 export async function unwrapSpaceKeyring(args: {
   keys: Array<{ wrappedKey: string; keyVersion: number }>;
-  privateKey: CryptoKey;
+  privateKey: KemPrivateKey;
 }): Promise<SpaceKeyringEntry[]> {
   const keyring = await Promise.all(
     args.keys.map(async (grant) => ({
@@ -87,6 +52,7 @@ export async function unwrapSpaceKeyring(args: {
       rawSpaceKey: await unwrapSpaceKeyGrant({
         wrappedSpaceKey: grant.wrappedKey,
         privateKey: args.privateKey,
+        keyVersion: grant.keyVersion,
       }),
     })),
   );
@@ -104,9 +70,10 @@ export async function wrapSpaceKeyringForPublicKey(args: {
   return Promise.all(
     args.keyring.map(async (entry) => ({
       keyVersion: entry.keyVersion,
-      wrappedKey: await wrapSpaceKeyForPublicKey({
+      wrappedKey: await wrapSpaceKey({
         rawSpaceKey: entry.rawSpaceKey,
-        recipientPublicKey: args.recipientPublicKey,
+        recipient: args.recipientPublicKey,
+        keyVersion: entry.keyVersion,
       }),
     })),
   );

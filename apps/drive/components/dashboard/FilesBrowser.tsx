@@ -658,7 +658,7 @@ export function FilesBrowser() {
   >({});
 
   const { addTasks, tasks } = useUpload();
-  const { privateKey, setModalOpen } = useCrypto();
+  const { personalKey, setModalOpen } = useCrypto();
   const workspace = useWorkspace();
   const workspaceSpaceKey = useWorkspaceSpaceKey();
   // Each record's metadata uses the key version it was created with.
@@ -886,7 +886,7 @@ export function FilesBrowser() {
     };
     window.addEventListener("xenode:resumeDownload", handler);
     return () => window.removeEventListener("xenode:resumeDownload", handler);
-  }, [objects, privateKey]);
+  }, [objects, personalKey]);
 
   // ── Derived view data ──────────────────────────────────────────────────────
 
@@ -1437,14 +1437,14 @@ export function FilesBrowser() {
   const handleDownload = useCallback(
     async (obj: ObjectData) => {
       try {
-        await startDownload(obj, !!obj.isEncrypted, privateKey, metadataKeyFor(obj.spaceKeyVersion));
+        await startDownload(obj, !!obj.isEncrypted, personalKey, metadataKeyFor(obj.spaceKeyVersion));
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : "Download failed";
         if (message.includes("Vault locked")) setModalOpen(true);
         setError(message);
       }
     },
-    [startDownload, privateKey, metadataKeyFor],
+    [startDownload, personalKey, metadataKeyFor],
   );
 
   // A row's menu cuts that row, or the whole selection when the row is in it.
@@ -1501,7 +1501,7 @@ export function FilesBrowser() {
     const name = renaming?.name.trim();
     if (!renaming || !name) return;
     const nameKey = metadataKeyFor(renaming.item.spaceKeyVersion);
-    if (!privateKey || !nameKey) {
+    if (!personalKey || !nameKey) {
       setModalOpen(true);
       return;
     }
@@ -1551,7 +1551,7 @@ export function FilesBrowser() {
     // Tags use the record's key version, like the rest of its metadata, and
     // are never stored in plaintext.
     const tagKey = metadataKeyFor(taggingObj.spaceKeyVersion);
-    if (!privateKey || !tagKey) {
+    if (!personalKey || !tagKey) {
       setModalOpen(true);
       return;
     }
@@ -1740,7 +1740,7 @@ export function FilesBrowser() {
 
   /** Extractable so the share dialog can re-wrap it under a share key. */
   async function getFileKey(fileId: string): Promise<CryptoKey> {
-    if (!privateKey) {
+    if (!personalKey) {
       setModalOpen(true);
       throw new Error("Vault locked");
     }
@@ -1750,7 +1750,7 @@ export function FilesBrowser() {
     return unwrapStoredFileKey(
       data,
       fileId,
-      { privateKey, rawSpaceKeyFor: workspaceSpaceKey.rawKeyFor },
+      { personalKey, rawSpaceKeyFor: workspaceSpaceKey.rawKeyFor },
       true,
     );
   }

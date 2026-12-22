@@ -75,7 +75,7 @@ export function PhotosKeyAccess({ children }: { children: ReactNode }) {
       }
       const productSpaceKey = await consumeProductSpaceKey(
         sealed,
-        request.destinationKeyPair.privateKey,
+        request.recipient,
         request.binding,
         localReplayStore.current,
       );

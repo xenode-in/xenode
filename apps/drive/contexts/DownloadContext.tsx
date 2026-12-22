@@ -49,7 +49,7 @@ interface DownloadContextType {
   startDownload: (
     obj: { id: string; key: string; size: number; contentType: string; encryptedName?: string },
     isEncrypted: boolean,
-    privateKey?: CryptoKey | null,
+    personalKey?: CryptoKey | null,
     metadataKey?: CryptoKey | null,
   ) => Promise<void>;
   cancelDownload: (id: string) => void;
@@ -139,7 +139,7 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
     async (
       obj: { id: string; key: string; size: number; contentType: string; encryptedName?: string },
       isEncrypted: boolean,
-      privateKey?: CryptoKey | null,
+      personalKey?: CryptoKey | null,
       metadataKey?: CryptoKey | null,
     ) => {
       let name = obj.key.split("/").pop() || "download";
@@ -194,8 +194,8 @@ export function DownloadProvider({ children }: { children: React.ReactNode }) {
             spaceKeyVersion: data.spaceKeyVersion,
           });
         } else {
-          if (!privateKey) throw new Error("Vault locked. Please unlock first.");
-          fileKey = await unwrapUserFileKey(data.encryptedDEK, privateKey, obj.id);
+          if (!personalKey) throw new Error("Vault locked. Please unlock first.");
+          fileKey = await unwrapUserFileKey(data.encryptedDEK, personalKey, obj.id);
         }
 
         const isChunked = !!(

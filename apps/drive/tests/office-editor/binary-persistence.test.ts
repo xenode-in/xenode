@@ -4,7 +4,7 @@ import { XenodeBinaryPersistenceAdapter } from "@/lib/office-editor/persistence"
 import { BinaryConflictError } from "@/lib/office-editor/types";
 import { encryptMetadataString } from "@/lib/crypto/fileEncryption";
 import { toB64 } from "@/lib/crypto/utils";
-import { decryptFileChunk, sealFileChunk, wrapFileKeyForUser } from "@xenode/crypto-core";
+import { decryptFileChunk, deriveFileWrappingKey, sealFileChunk, wrapPersonalFileKey } from "@xenode/crypto-core";
 
 // Node's WebCrypto satisfies the SubtleCrypto surface the adapter uses.
 const subtle = (webcrypto as unknown as Crypto).subtle;
@@ -27,10 +27,10 @@ interface Recorded {
 }
 
 async function buildFixture() {
-  const rsa = await subtle.generateKey(
-    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["encrypt", "decrypt", "wrapKey", "unwrapKey"],
+  const personalKey = await deriveFileWrappingKey(
+    crypto.getRandomValues(new Uint8Array(32)),
+    "drive",
+    "space_1",
   );
   const dek = await subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
     "encrypt",
@@ -42,7 +42,7 @@ async function buildFixture() {
   ]);
 
   // The stored wrap and content are bound to the object, as uploads write them.
-  const encryptedDEK = toB64(await wrapFileKeyForUser(dek, rsa.publicKey, { fileId: OBJECT_ID }));
+  const encryptedDEK = toB64(await wrapPersonalFileKey(dek, personalKey, { fileId: OBJECT_ID }));
   const { ciphertext, iv } = await sealFileChunk(
     PLAINTEXT.slice().buffer,
     dek,
@@ -68,7 +68,7 @@ async function buildFixture() {
     url: "https://storage.test/encrypted-workbook",
   };
 
-  return { rsa, dek, metadataKey, meta, ciphertext };
+  return { personalKey, dek, metadataKey, meta, ciphertext };
 }
 
 function jsonResponse(obj: unknown, status = 200) {
@@ -91,7 +91,7 @@ function binResponse(buf: ArrayBuffer) {
 
 describe("v2 binary persistence — ciphertext only", () => {
   it("loads decrypted bytes and uploads only ciphertext", async () => {
-    const { rsa, dek, metadataKey, meta, ciphertext } = await buildFixture();
+    const { personalKey, dek, metadataKey, meta, ciphertext } = await buildFixture();
     const recorded: Recorded[] = [];
 
     const fetchImpl = (async (url: string, init?: RequestInit) => {
@@ -118,7 +118,7 @@ describe("v2 binary persistence — ciphertext only", () => {
 
     const adapter = new XenodeBinaryPersistenceAdapter({
       fetch: fetchImpl,
-      privateKey: rsa.privateKey,
+      personalKey,
       metadataKey,
       workspace: { type: "personal", workspaceId: "ws1" },
       storageFetch: fetchImpl,
@@ -168,7 +168,7 @@ describe("v2 binary persistence — ciphertext only", () => {
   });
 
   it("maps a 409 to BinaryConflictError with the latest revision", async () => {
-    const { rsa, dek, metadataKey, meta, ciphertext } = await buildFixture();
+    const { personalKey, dek, metadataKey, meta, ciphertext } = await buildFixture();
     void dek;
     const fetchImpl = (async (url: string) => {
       if (url.endsWith(`/api/objects/${OBJECT_ID}`)) return jsonResponse(meta);
@@ -180,7 +180,7 @@ describe("v2 binary persistence — ciphertext only", () => {
 
     const adapter = new XenodeBinaryPersistenceAdapter({
       fetch: fetchImpl,
-      privateKey: rsa.privateKey,
+      personalKey,
       metadataKey,
       workspace: { type: "personal", workspaceId: "ws1" },
       storageFetch: fetchImpl,
@@ -192,7 +192,7 @@ describe("v2 binary persistence — ciphertext only", () => {
   });
 
   it("refuses to save a read-only workbook", async () => {
-    const { rsa, dek, metadataKey, meta, ciphertext } = await buildFixture();
+    const { personalKey, dek, metadataKey, meta, ciphertext } = await buildFixture();
     void dek;
     const readOnlyMeta = { ...meta, canWrite: false };
     const fetchImpl = (async (url: string) => {
@@ -203,7 +203,7 @@ describe("v2 binary persistence — ciphertext only", () => {
 
     const adapter = new XenodeBinaryPersistenceAdapter({
       fetch: fetchImpl,
-      privateKey: rsa.privateKey,
+      personalKey,
       metadataKey,
       workspace: { type: "personal", workspaceId: "ws1" },
       storageFetch: fetchImpl,

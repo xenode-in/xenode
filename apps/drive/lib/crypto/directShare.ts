@@ -4,34 +4,38 @@ import {
   parseChunkIvs,
   unwrapShareFileKey,
 } from "@/lib/crypto/fileEncryption";
-import { fromB64 } from "@/lib/crypto/utils";
+import { openKeyWithKemKey, type KemPrivateKey } from "@xenode/crypto-core";
 
 /**
  * Client-side helpers for opening a DirectShare's encrypted payload. Shared by
  * the personal Shared-With-Me detail page and the org Shared-With-Me surface so
  * the E2EE unwrap path lives in one place.
  *
- * Chain: RSA-unwrap the recipient's `wrappedShareKey` with their private key →
+ * Chain: open the recipient's `wrappedShareKey` with their private key →
  * AES share key → unwrap the file DEK (bound to the file) → decrypt content.
  */
 
-/** RSA-OAEP unwrap the per-recipient wrapped share key into an AES-GCM CryptoKey. */
+/** Open the share key sealed to this account for this file, as an AES-GCM CryptoKey. */
 export async function buildShareKey(
   wrappedShareKey: string,
-  privateKey: CryptoKey,
+  privateKey: KemPrivateKey,
+  fileId: string,
 ): Promise<CryptoKey> {
-  const rawShareKey = await crypto.subtle.decrypt(
-    { name: "RSA-OAEP" },
-    privateKey,
-    fromB64(wrappedShareKey).buffer as ArrayBuffer,
-  );
-  return crypto.subtle.importKey(
-    "raw",
-    rawShareKey,
-    { name: "AES-GCM" },
-    false,
-    ["decrypt", "unwrapKey"],
-  );
+  const rawShareKey = await openKeyWithKemKey(wrappedShareKey, privateKey, {
+    purpose: "share-key",
+    fields: [fileId],
+  });
+  try {
+    return await crypto.subtle.importKey(
+      "raw",
+      rawShareKey as BufferSource,
+      { name: "AES-GCM" },
+      false,
+      ["decrypt", "unwrapKey"],
+    );
+  } finally {
+    rawShareKey.fill(0);
+  }
 }
 
 /** Unwrap a shared file's key, which the share key wraps bound to that file. */
@@ -65,7 +69,7 @@ export async function fetchShareBlob(args: {
   wrappedShareKey?: string;
   shareEncryptedDEK?: string;
   shareKeyIv?: string;
-  privateKey: CryptoKey | null;
+  privateKey: KemPrivateKey | null;
   contentType?: string;
 }): Promise<Blob> {
   const res = await fetch(`/api/direct-shares/${args.shareId}/${args.mode}`, {
@@ -85,7 +89,7 @@ export async function fetchShareBlob(args: {
     throw new Error("Unlock your vault to open this encrypted share");
   }
 
-  const shareKey = await buildShareKey(args.wrappedShareKey, args.privateKey);
+  const shareKey = await buildShareKey(args.wrappedShareKey, args.privateKey, args.fileId);
   const dek = await buildDek(shareKey, args.shareEncryptedDEK, args.shareKeyIv, args.fileId);
 
   if (data.chunkUrls?.length) {

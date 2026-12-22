@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { KemPrivateKey } from "@xenode/crypto-core";
 import { useOptionalWorkspace } from "@/contexts/WorkspaceContext";
 import { useOptionalCrypto } from "@/contexts/CryptoContext";
 import {
@@ -42,7 +43,7 @@ export function useWorkspaceSpaceKey(): WorkspaceSpaceKeyState {
   // Results are keyed by vault key and Space, so a scope or vault change never
   // shows the previous keyring and the effect never resets state itself.
   const [loaded, setLoaded] = useState<{
-    privateKey: CryptoKey;
+    privateKey: KemPrivateKey;
     spaceId: string;
     keyring: WorkspaceKeyring | null;
     error: string | null;

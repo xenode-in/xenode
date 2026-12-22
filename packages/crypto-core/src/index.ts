@@ -4,5 +4,6 @@ export * from "./envelope";
 export * from "./file";
 export * from "./hierarchy";
 export * from "./kdf";
+export * from "./kem";
 export * from "./recovery";
 export * from "./types";

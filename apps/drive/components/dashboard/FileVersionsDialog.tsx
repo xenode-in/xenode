@@ -72,7 +72,7 @@ export function FileVersionsDialog({
   onRestored,
 }: FileVersionsDialogProps) {
   const crypto = useOptionalCrypto();
-  const privateKey = crypto?.privateKey;
+  const personalKey = crypto?.personalKey;
   const workspace = useOptionalWorkspace();
   const workspaceSpaceKey = useWorkspaceSpaceKey();
 
@@ -185,8 +185,8 @@ export function FileVersionsDialog({
           spaceKeyVersion: v.spaceKeyVersion,
         });
       } else {
-        if (!privateKey) throw new Error("Unlock your vault to download this version");
-        dek = await unwrapUserFileKey(v.encryptedDEK, privateKey, fileId);
+        if (!personalKey) throw new Error("Unlock your vault to download this version");
+        dek = await unwrapUserFileKey(v.encryptedDEK, personalKey, fileId);
       }
       const blob = await downloadCiphertextBlob(
         urls,

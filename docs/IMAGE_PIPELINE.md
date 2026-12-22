@@ -338,7 +338,7 @@ select file(s)
      6. encode each tier: AVIF via @jsquash/avif (fallback WebP if unsupported/slow)
      7. STRIP EXIF/GPS from the derived variants (privacy); keep original byte-exact
   └─ Main/crypto:
-     8. per-variant AES-256-GCM key → wrap with RSA-4096 pubkey (existing workflow)
+     8. per-variant AES-256-GCM key → wrap with the Space file-wrapping key (AES-256-GCM)
      9. upload each encrypted blob to B2 under its own opaque object key
     10. record variant metadata (type, format, w, h, bytes, wrapped key) + encrypted thumbhash
 ```

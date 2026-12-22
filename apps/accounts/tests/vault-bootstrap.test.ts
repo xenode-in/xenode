@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { AuditEvent, Space, SpaceProductKey, UserVault, connectDatabase, disconnectDatabaseForTests, getDatabase } from "@xenode/database";
-import { browserDeviceKeyId, BROWSER_DEVICE_TRUST_MAX_AGE_MS, encodeBase64Url, generateAccountRootKey, openEnvelope, sealEnvelope } from "@xenode/crypto-core";
+import { browserDeviceKeyId, BROWSER_DEVICE_TRUST_MAX_AGE_MS, encodeBase64Url, encodeKemPublicKey, generateAccountRootKey, generateKemPrivateKeyBytes, importKemPrivateKey, openEnvelope, sealEnvelope } from "@xenode/crypto-core";
 import { personalSpaceId } from "@xenode/spaces/ids";
 import type { VaultBootstrapPayload } from "../lib/vault-bootstrap-payload";
 
@@ -24,6 +24,7 @@ let material: Awaited<ReturnType<typeof fixture>>;
 async function fixture(account = accountId) {
   const ark = generateAccountRootKey();
   const wrappingKey = generateAccountRootKey();
+  const sharingPrivateKey = generateKemPrivateKeyBytes();
   const context = { accountId: account, keyId: "ark", keyVersion: 1 };
   const productEnvelopes = {} as VaultBootstrapPayload["productEnvelopes"];
   for (const productId of ["drive", "photos"] as const) {
@@ -40,8 +41,8 @@ async function fixture(account = accountId) {
     },
     recoveryEnvelope: await sealEnvelope(ark, wrappingKey, { ...context, type: "recovery" }),
     deviceEnvelopes: [],
-    sharingPublicKey: encodeBase64Url(new Uint8Array(550)),
-    wrappedSharingPrivateKey: await sealEnvelope(new Uint8Array(2300), ark, { ...context, keyId: "sharing-private-key", type: "sharing-private-key" }),
+    sharingPublicKey: encodeKemPublicKey((await importKemPrivateKey(sharingPrivateKey)).publicKey),
+    wrappedSharingPrivateKey: await sealEnvelope(sharingPrivateKey, ark, { ...context, keyId: "sharing-private-key", type: "sharing-private-key" }),
     productEnvelopes,
   };
   wrappingKey.fill(0);

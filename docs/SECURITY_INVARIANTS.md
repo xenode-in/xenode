@@ -24,7 +24,7 @@ These are release-blocking rules.
 - The account root key never leaves Accounts and is never returned by an API.
 - Vault v2 password wrapping uses Argon2id plus AES-256-GCM envelopes.
 - Product/Space keys are handed off only through one-time, expiring,
-  destination-bound ECDH + HKDF + AES-GCM transactions.
+  destination-bound hybrid post-quantum (`xenode-kem/1`) transactions.
 - Product keys and Drive sharing private keys remain in browser memory.
 - Each file has an independent AES-256-GCM DEK. Content chunks and every wrap
   of the DEK are bound to the object id (`xenode-file/1`), so ciphertext,

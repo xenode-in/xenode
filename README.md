@@ -26,13 +26,16 @@ realtime tickets.
   bearer ProductSession for non-browser clients).
 - A user unlocks Vault v2 only on Accounts. Argon2id unwraps the account root key
   (ARK); Accounts then hands a product/space-scoped key to a product through a
-  one-time ECDH + HKDF + AES-GCM transaction bound to account, product, client,
+  one-time hybrid post-quantum transaction (X25519 + ML-KEM-1024) bound to account, product, client,
   origin, transaction, expiry, and destination key fingerprint.
 - The ARK never leaves Accounts. Product keys remain in browser memory. Drive's
-  RSA-OAEP sharing keypair is subordinate to the ARK; only its public key is
+  X25519 + ML-KEM-1024 sharing keypair is subordinate to the ARK; only its public key is
   published.
+- Anything an account encrypts to itself uses AES-256 only, so it does not rely
+  on public-key maths a quantum computer could break
+  ([details](docs/gpt-6-astra-audit/44-post-quantum-encryption.md)).
 - Files use a per-file AES-256-GCM DEK. The browser uploads ciphertext directly
-  to Backblaze B2 using opaque object keys. Metadata keys are derived with HKDF
+  to Cloudflare R2 using opaque object keys. Metadata keys are derived with HKDF
   and bound to the active Space.
 - Storage is authorized by `spaceId`; product selection is never an authorization
   boundary. Billing may read only `Usage` byte counters and billing collections.
