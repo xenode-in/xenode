@@ -1,6 +1,6 @@
 # One image recipe for every Next.js product. Build context: the repo root.
 #   docker build -f deploy/app.Dockerfile --build-arg APP=drive -t xenode-drive .
-# APP is the directory under apps/ (accounts | drive | photos).
+# APP is the directory under apps/ (accounts | drive | labs | photos).
 ARG NODE_IMAGE=node:24-alpine
 
 FROM ${NODE_IMAGE} AS base
@@ -12,6 +12,7 @@ FROM base AS manifests
 COPY package.json package-lock.json ./
 COPY apps/accounts/package.json apps/accounts/
 COPY apps/drive/package.json apps/drive/
+COPY apps/labs/package.json apps/labs/
 COPY apps/photos/package.json apps/photos/
 COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/

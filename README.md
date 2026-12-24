@@ -13,6 +13,7 @@ or account root keys.
 | `@xenode/accounts` (`apps/accounts`) | `http://localhost:3001` | Better Auth identity authority, OIDC provider, profile/security hub, Vault v2, and one-time key handoff |
 | `@xenode/drive` (`apps/drive`) | `http://localhost:3000` | Drive, sharing, organizations, billing, admin, realtime, and the isolated Office editor shell |
 | `@xenode/photos-web` (`apps/photos`) | `http://localhost:3002` | Independent Photos product using Accounts OIDC and product key handoff |
+| `@xenode/labs` (`apps/labs`) | `http://localhost:3003` | Public [Xenode Labs homepage and journal](apps/labs/README.md) |
 
 Shared packages under `packages/` define contracts, product configuration,
 database models, Space authorization, identity helpers, crypto primitives,
@@ -46,6 +47,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
 [docs/SECURITY_INVARIANTS.md](docs/SECURITY_INVARIANTS.md).
 
 ## Local development
+
+For Labs alone, run `npm ci` and `npm run dev:labs` from the root with Node.js 24 or newer. The homepage has no database or service dependencies.
 
 Requirements: Node.js 20+, npm, a MongoDB replica set (Atlas or local), Redis,
 and an S3-compatible bucket. Photos finalization requires transactions; a

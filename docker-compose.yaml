@@ -1,4 +1,4 @@
-# Xenode production stack: Accounts, Drive, Photos, the static file runtimes
+# Xenode production stack: Accounts, Drive, Photos, Labs, the static file runtimes
 # and the scheduler. MongoDB (a replica set), Redis and R2 are external.
 #
 # Values come from the environment or a .env file beside this file (names as in
@@ -147,6 +147,17 @@ services:
       PHOTOS_SESSION_COOKIE_SECRET: ${PHOTOS_SESSION_COOKIE_SECRET:?}
       REALTIME_TICKET_SECRET: ${REALTIME_TICKET_SECRET:?}
       CRON_SECRET: ${CRON_SECRET:?}
+
+  # Public homepage for labs.xenode.in. Only needs a link back to Drive.
+  labs:
+    build:
+      <<: *app-build
+      args:
+        APP: labs
+        DRIVE_ORIGIN: ${DRIVE_ORIGIN:?}
+    restart: always
+    ports:
+      - "3003:3003"
 
   # Static-only file runtimes, framed by Drive.
   editor:
