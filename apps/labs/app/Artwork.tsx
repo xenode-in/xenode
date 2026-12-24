@@ -1,138 +1,180 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
-import { createField, scenes } from "./field";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { createField } from "./field";
+import { stillTime } from "./scene";
 import { useReader } from "./Journal";
 
-const reducedMotion = "(prefers-reduced-motion: reduce)";
+const preference = "(prefers-reduced-motion: reduce)";
+function subscribe(callback: () => void) {
+  const query = matchMedia(preference);
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
 
 export function Artwork() {
+  const sky = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [scene, setScene] = useState(0);
-  const [playing, setPlaying] = useState<boolean>();
+  const reduced = useSyncExternalStore(
+    subscribe,
+    () => matchMedia(preference).matches,
+    () => null,
+  );
+  const [override, setOverride] = useState<boolean>();
+  const playing = override ?? reduced === false;
   const reading = Boolean(useReader());
-  const update = useRef<(scene: number, playing?: boolean) => void>(null);
+  const controls = useRef<{
+    sync: (active: boolean, still: boolean) => void;
+    replay: () => void;
+  }>(null);
 
   useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const field = createField(element);
-    if (!field) return;
-    const motion = window.matchMedia(reducedMotion);
-    let current = 0;
-    let autoplay: boolean | undefined;
-    let time = 0;
-    let visible = false;
-    let id = 0;
-    let last = 0;
-    let x = 0,
-      y = 0,
-      targetX = 0,
-      targetY = 0;
-
+    const backdrop = sky.current!;
+    const layer = canvas.current!;
+    const ctx = layer.getContext("2d"),
+      background = backdrop.getContext("2d");
+    if (!ctx || !background) return;
+    const hero = layer.parentElement!;
+    const brand = hero.querySelector(".brand")!;
+    const font = getComputedStyle(brand).fontFamily;
+    const name = brand.textContent!.trim();
+    let field: ReturnType<typeof createField> | undefined;
+    let disposed = false;
+    const pointer = { x: 0, y: 0, strength: 0 };
+    const target = { ...pointer };
+    let active = false,
+      visible = false;
+    let time = matchMedia(preference).matches ? stillTime : 0;
+    let last = 0,
+      id = 0,
+      progress = 0;
+    function render() {
+      field?.draw(time, progress, pointer);
+    }
     function tick(now: number) {
-      if (now - last >= 32) {
-        time += Math.min(0.08, (now - last) / 1000);
-        last = now;
-        x += (targetX - x) * 0.075;
-        y += (targetY - y) * 0.075;
-        field?.draw(current, time, x, y);
-      }
+      const dt = Math.max(0, Math.min(0.1, (now - last) * 0.001));
+      last = now;
+      progress = Math.max(0, window.scrollY / hero.clientHeight);
+      const damping = 1 - Math.exp(-dt * 8);
+      pointer.x += (target.x - pointer.x) * damping;
+      pointer.y += (target.y - pointer.y) * damping;
+      pointer.strength += (target.strength - pointer.strength) * damping;
+      time += dt;
+      render();
       id = requestAnimationFrame(tick);
     }
-    function sync() {
+    function schedule() {
       cancelAnimationFrame(id);
-      if (visible && !document.hidden && (autoplay ?? !motion.matches)) {
+      if (field && active && visible && !document.hidden) {
         last = performance.now();
         id = requestAnimationFrame(tick);
       }
     }
     const visibility = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
-      sync();
+      schedule();
     });
     const resize = new ResizeObserver(() => {
-      field.resize();
-      field.draw(current, time, x, y);
+      field?.resize();
+      render();
+      hero.dataset.artwork = "ready";
     });
     function move(event: PointerEvent) {
-      targetX = (event.clientX / innerWidth) * 2 - 1;
-      targetY = (event.clientY / innerHeight) * 2 - 1;
-    }
-    update.current = (next, play) => {
-      if (current !== next) {
-        current = next;
-        field.draw(current, time, x, y);
+      if (!active || (event.target as Element).closest("button, a")) {
+        leave();
+        return;
       }
-      autoplay = play;
-      sync();
+      const rect = layer.getBoundingClientRect();
+      if (target.strength === 0) {
+        pointer.x = event.clientX - rect.left;
+        pointer.y = event.clientY - rect.top;
+      }
+      target.x = event.clientX - rect.left;
+      target.y = event.clientY - rect.top;
+      target.strength = 1;
+    }
+    function leave() {
+      target.strength = 0;
+    }
+    visibility.observe(layer);
+    document.fonts
+      .load(`italic 30px ${font}`, name)
+      .catch(() => [])
+      .then(() => {
+        if (disposed) return;
+        field = createField(background, ctx, font, name);
+        resize.observe(layer);
+        schedule();
+      });
+    document.addEventListener("visibilitychange", schedule);
+    hero.addEventListener("pointermove", move);
+    hero.addEventListener("pointerdown", move);
+    hero.addEventListener("pointerleave", leave);
+    controls.current = {
+      sync(run, still) {
+        active = run;
+        if (still) {
+          time = stillTime;
+          progress = 0;
+          pointer.strength = target.strength = 0;
+          render();
+        }
+        schedule();
+      },
+      replay() {
+        time = 0;
+      },
     };
-    visibility.observe(element);
-    resize.observe(element);
-    document.addEventListener("visibilitychange", sync);
-    window.addEventListener("pointermove", move);
-    motion.addEventListener("change", sync);
     return () => {
-      update.current = null;
+      disposed = true;
+      delete hero.dataset.artwork;
+      controls.current = null;
       cancelAnimationFrame(id);
       resize.disconnect();
       visibility.disconnect();
-      document.removeEventListener("visibilitychange", sync);
-      window.removeEventListener("pointermove", move);
-      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", schedule);
+      hero.removeEventListener("pointermove", move);
+      hero.removeEventListener("pointerdown", move);
+      hero.removeEventListener("pointerleave", leave);
     };
   }, []);
 
   useEffect(() => {
-    update.current?.(scene, reading ? false : playing);
-  }, [scene, playing, reading]);
-
-  function step(direction: number) {
-    setScene((index) => (index + direction + scenes.length) % scenes.length);
-  }
+    if (reduced !== null)
+      controls.current?.sync(
+        playing && !reading,
+        reduced && override === undefined,
+      );
+  }, [playing, reading, reduced, override]);
 
   return (
     <>
-      <canvas ref={canvas} aria-hidden="true" />
+      <canvas ref={sky} className="sky" aria-hidden="true" />
+      <canvas ref={canvas} className="field" aria-hidden="true" />
       <div className="controls" role="group" aria-label="Background artwork">
         <button
           className="circle"
-          onClick={() => step(-1)}
-          aria-label="Previous artwork"
+          aria-label="Replay animation"
+          title="Replay animation"
+          onClick={() => {
+            controls.current?.replay();
+            setOverride(true);
+          }}
         >
-          <ArrowLeft />
+          <RotateCcw />
         </button>
-        <button
-          className="circle"
-          onClick={() => step(1)}
-          aria-label="Next artwork"
-        >
-          <ArrowRight />
-        </button>
-        <span aria-live="polite">
-          0{scene + 1} <span className="dim">/ 0{scenes.length}</span>
-          <span className="sr-only"> {scenes[scene]}</span>
-        </span>
         <button
           className="circle playback"
-          data-playing={playing}
-          onClick={() =>
-            setPlaying(
-              playing === undefined
-                ? matchMedia(reducedMotion).matches
-                : !playing,
-            )
-          }
+          aria-label={playing ? "Pause animation" : "Play animation"}
+          title={playing ? "Pause animation" : "Play animation"}
+          onClick={() => setOverride(!playing)}
         >
-          <span className="pause">
-            <Pause fill="currentColor" />{" "}
-            <span className="sr-only">Pause animation</span>
-          </span>
-          <span className="play">
-            <Play fill="currentColor" />{" "}
-            <span className="sr-only">Play animation</span>
-          </span>
+          {playing ? (
+            <Pause fill="currentColor" />
+          ) : (
+            <Play fill="currentColor" />
+          )}
         </button>
       </div>
     </>
