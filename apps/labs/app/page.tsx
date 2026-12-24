@@ -25,9 +25,9 @@ export default function Home() {
         </header>
         <div className="intro">
           <h1 id="title">
-            Xenode <em>Labs</em>
+            <span>Xenode </span>Labs
           </h1>
-          <p>Research, experiments, and product updates from Xenode.</p>
+          <p>Research, experiments, and product updates.</p>
           <a className="cta" href="#journal">
             Explore journal <ArrowDown size={17} />
           </a>

@@ -4,6 +4,14 @@ The public homepage at `https://labs.xenode.in` is a separate Next.js workspace.
 It has no login, cookies for authentication, database, or storage credentials.
 Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
+## Homepage animation
+
+The glass lettering and particle positions come from the header wordmark
+in Xenode’s italic brand font. Replay restarts the eclipse. Pause freezes
+the artwork. Reduced motion starts on a still frame until the visitor opts
+in. The scene follows normal page scrolling and suspends playback while a
+post is open or the tab is hidden.
+
 ## Write a journal entry
 
 Add an object to `entries` in [app/posts.ts](app/posts.ts). Each paragraph is
