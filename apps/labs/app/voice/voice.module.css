@@ -1,8 +1,8 @@
 /* Include the shared header, footer and portalled mode menu on this route. */
 :global(body):has(.page) {
   --background: light-dark(#fffaf7, #100d14);
-  --foreground: light-dark(#211821, #fff7f5);
-  --muted-foreground: light-dark(#68575f, #c9bbc9);
+  --foreground: light-dark(#191919, #fff);
+  --muted-foreground: light-dark(#525252, #fff);
   --card: light-dark(#fff, #211b27);
   --muted: light-dark(#f7ece9, #2b222f);
   --accent: var(--muted);
