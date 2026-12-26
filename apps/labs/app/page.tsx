@@ -1,51 +1,45 @@
-import { getServerProductOrigin } from "@xenode/config";
-import { ArrowDown, ArrowUp, ArrowUpRight } from "lucide-react";
-import { ThemeMenu } from "@xenode/ui/components/appearance";
-import { Artwork } from "./Artwork";
-import { Journal } from "./Journal";
+import { getServerProductOrigin, validateWebOrigin } from "@xenode/config";
+import { ArrowUpRight } from "lucide-react";
+import { product } from "./voice/product";
+import Showcase from "./voice/Showcase";
+import styles from "./shell.module.css";
+
+const origin = validateWebOrigin(
+  "https://labs.xenode.in",
+  "Labs canonical URL",
+);
+const title = product.name + " — Xenode Labs";
+const description = product.description;
+
+export const metadata = {
+  title,
+  description,
+  alternates: { canonical: origin },
+  openGraph: { title, description, type: "website", url: origin },
+};
 
 export default function Home() {
-  const xenode = getServerProductOrigin("drive");
   return (
-    <main>
-      <section className="hero" id="overview" aria-labelledby="title">
-        <header>
-          <a className="brand" href="#overview">
-            Xenode
-          </a>
-          <nav aria-label="Main">
-            <a href="#overview" className="current">
-              Overview
-            </a>
-            <a href="#journal">Journal</a>
-            <a href="#about">About</a>
-          </nav>
-          <div className="header-actions">
-            <ThemeMenu />
-            <a className="visit" href={xenode}>
-              Visit Xenode <ArrowUpRight size={16} />
-            </a>
-          </div>
-        </header>
-        <div className="intro">
-          <h1 id="title">
-            Xenode <em>Labs</em>
-          </h1>
-          <p>Research, experiments, and product updates.</p>
-          <a className="cta" href="#journal">
-            Explore journal <ArrowDown size={17} />
-          </a>
-        </div>
-        <Artwork />
-      </section>
-      <Journal />
-      <footer>
-        <span>© {new Date().getUTCFullYear()} Xenode</span>
-        <a href="#about">About Labs</a>
-        <a href="#overview">
-          Back to top <ArrowUp size={16} />
+    <>
+      <header className={styles.header} id="top">
+        <a className={styles.brand} href="#top">
+          Xenode <em>Labs</em>
         </a>
+        <nav aria-label={product.name}>
+          <a href="#overview">Overview</a>
+          <a href="#demos">Demos</a>
+          <a href="#features">Features</a>
+          <a href="#pricing">Pricing</a>
+        </nav>
+        <a className={styles.visit} href={getServerProductOrigin("drive")}>
+          Visit Xenode <ArrowUpRight size={16} />
+        </a>
+      </header>
+      <Showcase />
+      <footer className={styles.footer}>
+        © {new Date().getUTCFullYear()} Xenode Labs
+        <a href="#top">Back to top ↑</a>
       </footer>
-    </main>
+    </>
   );
 }

@@ -13,7 +13,7 @@ or account root keys.
 | `@xenode/accounts` (`apps/accounts`) | `http://localhost:3001` | Better Auth identity authority, OIDC provider, profile/security hub, Vault v2, and one-time key handoff |
 | `@xenode/drive` (`apps/drive`) | `http://localhost:3000` | Drive, sharing, organizations, billing, admin, realtime, and the isolated Office editor shell |
 | `@xenode/photos-web` (`apps/photos`) | `http://localhost:3002` | Independent Photos product using Accounts OIDC and product key handoff |
-| `@xenode/labs` (`apps/labs`) | `http://localhost:3003` | Public [Xenode Labs homepage and journal](apps/labs/README.md) |
+| `@xenode/labs` (`apps/labs`) | `http://localhost:3003` | Public [Xenode Labs product portfolio](apps/labs/README.md) |
 
 Shared packages under `packages/` define contracts, product configuration,
 database models, Space authorization, identity helpers, crypto primitives,
@@ -22,7 +22,7 @@ realtime tickets.
 
 ## Appearance
 
-Accounts, Drive, Photos and Labs use the same appearance controls from
+Accounts, Drive and Photos use the same appearance controls from
 `@xenode/ui`. The default is Dark with Xenode Green. Open the palette to
 choose Dark, Light or System and a preset or custom color. Changing the mode
 keeps the color. Page, card and sidebar surfaces stay neutral. Icons and primary

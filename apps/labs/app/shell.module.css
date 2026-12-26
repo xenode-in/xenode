@@ -1,0 +1,71 @@
+.header,
+.footer {
+  width: min(88%, 1360px);
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.header {
+  height: 94px;
+  position: relative;
+}
+.brand {
+  font-size: 27px;
+  letter-spacing: -1.45px;
+}
+.brand em {
+  font-family: Georgia, serif;
+  letter-spacing: -1px;
+}
+.header nav {
+  display: flex;
+  gap: 36px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.header nav a:hover,
+.footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.visit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #cccac8;
+  border-radius: 30px;
+  padding: 11px 19px;
+  font-size: 14px;
+}
+.visit:hover {
+  background: #eeecea;
+}
+.footer {
+  border-top: 1px solid #dedbd8;
+  padding: 28px 0;
+  color: #595760;
+}
+@media (max-width: 800px) {
+  .header {
+    height: 112px;
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+  .header nav {
+    bottom: 5px;
+    width: 100%;
+    justify-content: space-between;
+    gap: 0;
+    font-size: 14px;
+  }
+  .brand {
+    font-size: 24px;
+  }
+  .visit {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+}

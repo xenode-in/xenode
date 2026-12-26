@@ -4,38 +4,15 @@ The public homepage at `https://labs.xenode.in` is a separate Next.js workspace.
 It has no login, cookies for authentication, database, or storage credentials.
 Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
-## Homepage animation
+## Product pages
 
-The aurora is drawn locally on canvas. The palette button changes the mode and
-color. Labs defaults to dark mode with Xenode Green and remembers each
-choice in this browser on the Labs origin. Replay returns to its opening
-frame and Pause freezes it. Reduced motion starts on a still frame until
-the visitor opts in. Playback suspends when the hero is offscreen, a post
-is open or the tab is hidden.
+The homepage features one product. Change its name, price and demo scripts in
+[app/voice/product.ts](app/voice/product.ts). The name feeds the page title,
+metadata and visible copy. Keep price null until pricing is confirmed.
+The demos simulate commands and responses in the browser without microphone access.
 
-## Write a journal entry
-
-Add an object to `entries` in [app/posts.ts](app/posts.ts). Each paragraph is
-plain text. Use a unique slug and keep it stable after publication. The date
-controls sorting, not scheduled publication. Every entry goes live on deploy.
-
-```ts
-{
-  slug: "a-new-experiment",
-  title: "A new experiment",
-  date: "2026-12-25",
-  category: "Engineering",
-  artwork: "threads",
-  paragraphs: [
-    "What question did we start with?",
-    "What did we learn?",
-  ],
-},
-```
-
-Choose `threads`, `layers`, or `lens` for the cover. Categories appear automatically.
-The newest post comes first. Share the entry at
-`https://labs.xenode.in/#a-new-experiment`. Posts and About open on the homepage.
+Each product can use its own component and CSS module like
+[Showcase](app/voice/Showcase.tsx). Keep shared navigation in the Labs shell.
 
 ## Preview and verify
 
@@ -64,5 +41,5 @@ docker build -f deploy/app.Dockerfile --build-arg APP=labs --build-arg DRIVE_ORI
 
 Point DNS for `labs.xenode.in` at the deployment ingress and route HTTPS for
 that hostname to Labs on port 3003. Verify the certificate, homepage,
-journal links and artwork controls. The canonical URL is fixed in
-[app/layout.tsx](app/layout.tsx). Rebuild for new posts or changes to the Drive URL.
+demo playback and section links. The canonical URL is fixed in
+[app/layout.tsx](app/layout.tsx). Rebuild for product edits or changes to the Drive URL.
