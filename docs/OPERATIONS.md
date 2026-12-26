@@ -212,6 +212,11 @@ overrides, deadline expiry and encrypted seeking in each enabled pool. Private
 buckets must not have public domains/r2.dev enabled. Ignored environment files
 may discard CDN_SIGNING_SECRET/AZURE_CDN_URL; startup no longer uses them.
 
+For a local development bucket, [the localhost CORS rule](../deploy/r2-cors.local.json)
+uses the default Drive and Photos ports. Merge it with existing rules in the
+[R2 dashboard](https://developers.cloudflare.com/r2/buckets/cors/) under
+Settings → CORS Policy. Keep localhost off production buckets.
+
 ## Drive page CSP
 
 Follow the [nonce policy contract](gpt-6-astra-audit/41-drive-content-security-policy.md).
