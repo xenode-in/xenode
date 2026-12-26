@@ -1,0 +1,173 @@
+.home {
+  width: min(88%, 1360px);
+  margin: auto;
+  padding: clamp(44px, 5vw, 90px) 0 100px;
+  min-height: calc(100svh - 170px);
+  border-top: 1px solid #dedbd8;
+}
+.home h1 {
+  font-size: clamp(50px, 7.2vw, 114px);
+  letter-spacing: -0.065em;
+  line-height: 1;
+  margin: 0 0 clamp(40px, 4vw, 72px);
+}
+.home em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.06em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 2vw, 32px);
+}
+.art {
+  aspect-ratio: 1.13;
+  overflow: hidden;
+  border-radius: 22px;
+}
+.art > div {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.art > div > * {
+  grid-area: 1/1;
+  transition: scale 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.card:is(:hover, :focus-visible) .art > div > * {
+  scale: 1.08;
+}
+.card h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: clamp(24px, 2.35vw, 38px);
+  letter-spacing: -0.05em;
+  margin: 24px 0 10px;
+  overflow-wrap: anywhere;
+}
+.card svg {
+  flex: none;
+}
+.card p {
+  max-width: 35ch;
+  line-height: 1.48;
+  color: #605e64;
+  font-size: clamp(16px, 1.23vw, 20px);
+  letter-spacing: -0.014em;
+}
+.voice {
+  background:
+    radial-gradient(ellipse at 30% 28%, #fff6ec, transparent 70%),
+    linear-gradient(135deg, #ffdfd6, #f3e2fd);
+  grid-template-rows: 100%;
+}
+.voice img {
+  width: 70%;
+  height: auto;
+}
+.drive {
+  background: linear-gradient(145deg, #e3f6ee, #c9ebe0);
+}
+.drive div {
+  width: 52%;
+  aspect-ratio: 1.32;
+  position: relative;
+  transform: rotate(-12deg);
+  background: linear-gradient(120deg, #109c86, #005047);
+  border-radius: 9%;
+  box-shadow: 0 18px 30px #00615726;
+}
+.drive div:before {
+  content: "";
+  position: absolute;
+  top: -12%;
+  width: 46%;
+  height: 30%;
+  border-radius: 12% 12% 0 0;
+  background: #109c86;
+  transform: skewX(26deg);
+  left: 3%;
+}
+.drive i {
+  position: absolute;
+  inset: 4% 7% 8%;
+  background: linear-gradient(135deg, #fff, #e6ffed);
+  border-radius: 7%;
+  transform: rotate(6deg);
+  box-shadow: 0 0 8px #26554b12;
+}
+.drive i:nth-child(2) {
+  transform: rotate(12deg);
+  inset: 9% 8% 4%;
+}
+.drive i:last-child {
+  inset: 18% -5% 0 5%;
+  transform: skew(-9deg);
+  border-radius: 9%;
+  background: linear-gradient(155deg, #9bfff1b5, #00bd88bd 48%, #008366e8);
+  backdrop-filter: blur(5px);
+  border: 1px solid #ffffff96;
+  box-shadow: inset 0 0 9px #d5fffba6;
+}
+.photos {
+  background: linear-gradient(135deg, #ebeaff, #d7e8ff);
+}
+.photos div {
+  width: 57%;
+  aspect-ratio: 1;
+  position: relative;
+  filter: drop-shadow(0 12px 14px #5441ba25);
+  transform: rotate(12deg);
+}
+.photos i {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 29%;
+  height: 50%;
+  transform-origin: 0 100%;
+  background: linear-gradient(155deg, #68edff, #4059ed 55%, #301278);
+  opacity: 0.82;
+  border-radius: 100px 100px 100px 4px;
+  box-shadow: inset 0 0 14px #ffffff66;
+}
+.photos i:nth-child(even) {
+  background: linear-gradient(155deg, #c89fff, #6a45fe 55%, #241073);
+}
+@media (max-width: 800px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .home {
+    max-width: 540px;
+    padding: 40px 0 60px;
+  }
+  .card h2 {
+    margin-top: 17px;
+    font-size: 30px;
+  }
+  .card p {
+    max-width: 42ch;
+  }
+  .art {
+    aspect-ratio: 1.35;
+  }
+  .voice img {
+    width: 60%;
+  }
+  .drive div {
+    width: 45%;
+  }
+  .photos div {
+    width: 50%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art > div > * {
+    transition: none;
+  }
+}

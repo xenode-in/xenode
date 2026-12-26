@@ -155,6 +155,7 @@ services:
       args:
         APP: labs
         DRIVE_ORIGIN: ${DRIVE_ORIGIN:?}
+        PHOTOS_ORIGIN: ${PHOTOS_ORIGIN:?}
     restart: always
     ports:
       - "3003:3003"

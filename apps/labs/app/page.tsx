@@ -1,45 +1,95 @@
-import { getServerProductOrigin, validateWebOrigin } from "@xenode/config";
-import { ArrowUpRight } from "lucide-react";
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowUpRight, ArrowRight } from "lucide-react";
+import { getServerProductOrigin } from "@xenode/config";
+import { Header, pageMetadata } from "./Shell";
 import { product } from "./voice/product";
-import Showcase from "./voice/Showcase";
-import styles from "./shell.module.css";
+import s from "./portfolio.module.css";
 
-const origin = validateWebOrigin(
-  "https://labs.xenode.in",
-  "Labs canonical URL",
+export const metadata = pageMetadata(
+  "Xenode Labs",
+  "Explore the products we build at Xenode Labs.",
+  "/",
 );
-const title = product.name + " — Xenode Labs";
-const description = product.description;
 
-export const metadata = {
-  title,
-  description,
-  alternates: { canonical: origin },
-  openGraph: { title, description, type: "website", url: origin },
-};
+function products() {
+  return [
+    {
+      name: product.name,
+      href: "/freefall",
+      description:
+        "Control your Windows PC with your voice, from opening apps to editing notes.",
+      art: (
+        <div className={s.voice}>
+          <Image
+            src="/voice.webp"
+            alt=""
+            width={1600}
+            height={1600}
+            unoptimized
+            loading="eager"
+          />
+        </div>
+      ),
+    },
+    {
+      name: "Xenode Drive",
+      href: getServerProductOrigin("drive"),
+      description:
+        "Store, organize and share files with end-to-end encryption.",
+      art: (
+        <div className={s.drive}>
+          <div>
+            <i />
+            <i />
+            <i />
+          </div>
+        </div>
+      ),
+    },
+    {
+      name: "Xenode Photos",
+      href: getServerProductOrigin("photos"),
+      description:
+        "Keep your photos and videos together in a private, encrypted library.",
+      art: (
+        <div className={s.photos}>
+          <div>
+            {Array.from({ length: 8 }, (_, i) => (
+              <i key={i} style={{ transform: "rotate(" + i * 45 + "deg)" }} />
+            ))}
+          </div>
+        </div>
+      ),
+    },
+  ];
+}
 
 export default function Home() {
   return (
     <>
-      <header className={styles.header} id="top">
-        <a className={styles.brand} href="#top">
-          Xenode <em>Labs</em>
-        </a>
-        <nav aria-label={product.name}>
-          <a href="#overview">Overview</a>
-          <a href="#demos">Demos</a>
-          <a href="#features">Features</a>
-          <a href="#pricing">Pricing</a>
-        </nav>
-        <a className={styles.visit} href={getServerProductOrigin("drive")}>
-          Visit Xenode <ArrowUpRight size={16} />
-        </a>
-      </header>
-      <Showcase />
-      <footer className={styles.footer}>
-        © {new Date().getUTCFullYear()} Xenode Labs
-        <a href="#top">Back to top ↑</a>
-      </footer>
+      <Header />
+      <main className={s.home}>
+        <h1>
+          Our <em>products</em>
+        </h1>
+        <div className={s.grid}>
+          {products().map(({ name, href, description, art }) => {
+            const Arrow = href.startsWith("/") ? ArrowRight : ArrowUpRight;
+            return (
+              <Link key={href} href={href} className={s.card}>
+                <div aria-hidden="true" className={s.art}>
+                  {art}
+                </div>
+                <h2>
+                  {name} <Arrow strokeWidth={1.6} />
+                </h2>
+                <p>{description}</p>
+              </Link>
+            );
+          })}
+        </div>
+      </main>
     </>
   );
 }

@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { getServerProductOrigin, validateWebOrigin } from "@xenode/config";
+import styles from "./shell.module.css";
+
+export function pageMetadata(title: string, description: string, path: string) {
+  const url = new URL(
+    path,
+    validateWebOrigin("https://labs.xenode.in", "Labs canonical URL"),
+  ).href;
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { title, description, type: "website", url },
+  };
+}
+
+export function Header({ children }: { children?: React.ReactNode }) {
+  return (
+    <header id="top" className={styles.header}>
+      <Link className={styles.brand} href="/">
+        Xenode <em>Labs</em>
+      </Link>
+      {children}
+      {children ? (
+        <Link className={styles.visit} href="/">
+          <ArrowLeft size={16} />
+          All products
+        </Link>
+      ) : (
+        <a className={styles.visit} href={getServerProductOrigin("drive")}>
+          Visit Xenode <ArrowUpRight size={16} />
+        </a>
+      )}
+    </header>
+  );
+}
