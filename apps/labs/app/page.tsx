@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUpRight, ArrowRight } from "lucide-react";
+import { Artwork } from "./Artwork";
+import hero from "./aurora.module.css";
+import { ArrowDown, ArrowUpRight, ArrowRight } from "lucide-react";
 import { getServerProductOrigin } from "@xenode/config";
 import { Header, pageMetadata } from "./Shell";
 import { product } from "./voice/product";
@@ -67,11 +69,23 @@ function products() {
 export default function Home() {
   return (
     <>
-      <Header />
-      <main className={s.home}>
-        <h1>
+      <div className={hero.hero}>
+        <Header />
+        <div className={hero.intro}>
+          <h1>
+            Xenode <em>Labs</em>
+          </h1>
+          <p>Voice control and private storage for your files and photos.</p>
+          <a href="#products">
+            Explore products <ArrowDown size={17} />
+          </a>
+        </div>
+        <Artwork />
+      </div>
+      <main id="products" className={s.home}>
+        <h2>
           Our <em>products</em>
-        </h1>
+        </h2>
         <div className={s.grid}>
           {products().map(({ name, href, description, art }) => {
             const Arrow = href.startsWith("/") ? ArrowRight : ArrowUpRight;
@@ -80,9 +94,9 @@ export default function Home() {
                 <div aria-hidden="true" className={s.art}>
                   {art}
                 </div>
-                <h2>
+                <h3>
                   {name} <Arrow strokeWidth={1.6} />
-                </h2>
+                </h3>
                 <p>{description}</p>
               </Link>
             );

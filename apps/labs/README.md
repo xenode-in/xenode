@@ -8,6 +8,8 @@ Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
 Labs uses the shared Xenode appearance menu, fonts and UI tokens. Dark mode and Xenode Green are the defaults. Product illustrations retain their own palettes.
 
+The original aurora leads into the product grid at `/#products`. Its playback pauses offscreen and in hidden tabs. Reduced motion starts on a still frame. The palette also changes the aurora.
+
 ## Product pages
 
 The portfolio at / lists products in [app/page.tsx](app/page.tsx). Add a route per custom page or use a configured app origin. The voice assistant opens at /freefall. Change its name, price and demo scripts in

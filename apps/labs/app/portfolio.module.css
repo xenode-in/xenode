@@ -2,10 +2,9 @@
   width: var(--labs-width);
   margin: auto;
   padding: clamp(44px, 5vw, 90px) 0 100px;
-  min-height: calc(100svh - 170px);
   border-top: 1px solid var(--border);
 }
-.home h1 {
+.home > h2 {
   font-size: clamp(50px, 7.2vw, 114px);
   letter-spacing: -0.065em;
   line-height: 1;
@@ -39,7 +38,7 @@
 .card:is(:hover, :focus-visible) .art > div > * {
   scale: 1.08;
 }
-.card h2 {
+.card h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -164,7 +163,7 @@
     max-width: 540px;
     padding: 40px 0 60px;
   }
-  .card h2 {
+  .card h3 {
     margin-top: 17px;
     font-size: 30px;
   }

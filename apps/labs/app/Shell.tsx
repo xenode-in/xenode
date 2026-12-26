@@ -27,7 +27,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
       <div className={styles.tools}>
         <ThemeMenu />
         {children ? (
-          <Link className={styles.visit} href="/">
+          <Link className={styles.visit} href="/#products">
             <ArrowLeft size={16} />
             All products
           </Link>

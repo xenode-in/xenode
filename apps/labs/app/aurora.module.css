@@ -1,0 +1,158 @@
+.hero {
+  --night: light-dark(
+    var(--background),
+    color-mix(in srgb, var(--background) 36%, black)
+  );
+  position: relative;
+  isolation: isolate;
+  height: clamp(600px, 100svh, 1280px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 62% at 48% 72%, var(--card), transparent 80%),
+    linear-gradient(var(--night), var(--background) 58%, var(--night));
+}
+.hero canvas,
+.hero::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -2;
+}
+.field {
+  mix-blend-mode: screen;
+  filter: saturate(0.55);
+  opacity: 0.88;
+}
+:global(.light) .field {
+  mix-blend-mode: multiply;
+  filter: invert(1) hue-rotate(180deg) saturate(0.55);
+  opacity: 0.5;
+}
+:global(.light) .sky {
+  opacity: 0.2;
+}
+.hero::after {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--night) 60%, transparent),
+      transparent 20%,
+      transparent 80%,
+      var(--night)
+    ),
+    radial-gradient(
+      ellipse 40% 29% at 50% 40%,
+      color-mix(in srgb, var(--night) 75%, transparent) 15%,
+      transparent
+    );
+}
+.intro {
+  position: absolute;
+  width: 100%;
+  top: 42%;
+  transform: translateY(-50%);
+  text-align: center;
+  padding: 0 20px;
+}
+.intro h1 {
+  font-size: clamp(76px, min(8.4vw, 14svh), 154px);
+  line-height: 1.12;
+  letter-spacing: -0.066em;
+  word-spacing: 0.05em;
+  color: light-dark(var(--foreground), white);
+}
+.intro em {
+  font-family: var(--font-brand), serif;
+  font-size: 0.94em;
+  letter-spacing: -0.055em;
+  color: var(--primary);
+}
+.intro p {
+  font-size: clamp(17px, 1.45vw, 24px);
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  margin: 16px auto 0;
+  text-wrap: balance;
+  color: light-dark(
+    var(--muted-foreground),
+    color-mix(in srgb, var(--foreground) 87%, var(--night))
+  );
+}
+.intro a {
+  display: flex;
+  align-items: center;
+  margin: 30px auto 0;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 15px;
+  width: fit-content;
+  gap: 12px;
+  padding: 13px 23px;
+  border-radius: 50px;
+}
+.intro a:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.controls {
+  position: absolute;
+  bottom: 32px;
+  width: var(--labs-width);
+  inset-inline: 0;
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+}
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+  border: 1px solid var(--input);
+  border-radius: 50%;
+}
+.controls button:hover {
+  background: var(--accent);
+  border-color: var(--muted-foreground);
+}
+.controls svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.7;
+}
+.controls button:last-child svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 760px) {
+  .hero {
+    height: clamp(600px, 100svh, 960px);
+  }
+  .field {
+    mask-image: radial-gradient(ellipse 70% 23% at 50% 36%, #0006 40%, black);
+  }
+  .intro {
+    top: 40%;
+  }
+  .intro h1 {
+    font-size: min(13.6vw, 80px);
+  }
+  .intro p {
+    max-width: 340px;
+  }
+  .controls {
+    bottom: 26px;
+  }
+}
+@media (max-height: 770px) and (max-width: 760px) {
+  .intro p {
+    margin-top: 10px;
+  }
+  .intro a {
+    margin-top: 18px;
+  }
+}
