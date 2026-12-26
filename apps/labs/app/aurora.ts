@@ -25,9 +25,9 @@ export function paintStars(
       y = random() * height,
       size = random() ** 7;
     ctx.globalAlpha = (0.2 + random() * 0.6) * (0.5 + size * 0.5);
-    ctx.fillStyle = "#d9eaff";
+    ctx.fillStyle = "#f5fff9";
     if (size > 0.82) {
-      ctx.shadowColor = "#74baff";
+      ctx.shadowColor = "#ffffff";
       ctx.shadowBlur = 5 * scale;
     }
     ctx.beginPath();
@@ -57,16 +57,27 @@ const profile = Float32Array.from({ length: 2048 }, (_, i) => {
     : 0.32 * exp(-d * 31) + 0.44 * exp(-d * 7) + 0.24 * exp(-d * 3.1);
 });
 
-// Map overlapping light into cobalt, electric blue and ice-blue highlights.
-const colors = Uint32Array.from({ length: 4096 }, (_, i) => {
-  const light = i / 512;
-  const r = roundChannel(1 - exp(-0.16 * light ** 1.55));
-  const g = roundChannel(1 - exp(-1.12 * light ** 1.16));
-  const b = roundChannel(1 - exp(-3.65 * light ** 1.1));
-  return (255 << 24) | (b << 16) | (g << 8) | r;
-});
-function roundChannel(value: number) {
-  return Math.round(255 * value);
+// Build a lookup table when the color changes. The strongest channel
+// lights up first, then the other channels catch up in the bright folds.
+export function auroraPalette(hex: string) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const low = min(...rgb),
+    range = max(...rgb) - low;
+  const [red, green, blue] = rgb.map((channel) => {
+    const saturation = min(1, range * 5);
+    const tint = (channel - low) / max(0.001, range);
+    return 0.78 * (1 - saturation) + saturation * (0.19 + 3.25 * tint ** 1.3);
+  });
+  return Uint32Array.from({ length: 4096 }, (_, i) => {
+    const light = i / 512;
+    const channel = (strength: number) =>
+      Math.round(
+        255 * (1 - exp(-strength * light ** 1.12 - 0.06 * light ** 2)),
+      );
+    return (
+      (255 << 24) | (channel(blue) << 16) | (channel(green) << 8) | channel(red)
+    );
+  });
 }
 
 export function createAurora(ctx: Context, width: number, height: number) {
@@ -147,7 +158,12 @@ export function createAurora(ctx: Context, width: number, height: number) {
     }
   }
 
-  return (time: number, scroll: number, pointer: Offset) => {
+  return (
+    time: number,
+    scroll: number,
+    pointer: Offset,
+    colors: Uint32Array,
+  ) => {
     light.fill(0);
     curtain(time, true, pointer, scroll);
     curtain(time, false, pointer, scroll);

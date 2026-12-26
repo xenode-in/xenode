@@ -17,7 +17,7 @@ const entries: Post[] = [
     paragraphs: [
       "When you drop a photo into Xenode, a lot happens before it reaches storage. Your browser prepares a preview, encrypts the photo, and keeps track of the transfer in case your connection drops. Each of those steps started with a design question.",
       "We’re opening Xenode Labs to share those questions as we build. Some entries will walk through a product change you can see. Others will follow a small experiment, including what we tried and why we changed course.",
-      "The blue aurora at the top of this page is our first experiment. Your browser draws thousands of fine strands of light. Where the curtain folds back on itself, the strands overlap and the sky brightens.",
+      "The aurora at the top of this page is our first experiment. Your browser draws thousands of fine strands of light. Where the curtain folds back on itself, the strands overlap and the sky brightens. Use the palette in the header to change the color.",
     ],
   },
   {

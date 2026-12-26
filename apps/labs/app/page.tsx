@@ -1,5 +1,6 @@
 import { getServerProductOrigin } from "@xenode/config";
 import { ArrowDown, ArrowUp, ArrowUpRight } from "lucide-react";
+import { ThemeMenu } from "@xenode/ui/components/appearance";
 import { Artwork } from "./Artwork";
 import { Journal } from "./Journal";
 
@@ -19,9 +20,12 @@ export default function Home() {
             <a href="#journal">Journal</a>
             <a href="#about">About</a>
           </nav>
-          <a className="visit" href={xenode}>
-            Visit Xenode <ArrowUpRight size={16} />
-          </a>
+          <div className="header-actions">
+            <ThemeMenu />
+            <a className="visit" href={xenode}>
+              Visit Xenode <ArrowUpRight size={16} />
+            </a>
+          </div>
         </header>
         <div className="intro">
           <h1 id="title">

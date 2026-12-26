@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Libre_Baskerville } from "next/font/google";
 import { validateWebOrigin } from "@xenode/config";
+import { ThemeProvider } from "@xenode/ui/theme-provider";
 import "./globals.css";
 
 const suisse = localFont({
@@ -35,8 +36,14 @@ export const metadata: Metadata = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${suisse.variable} ${brand.variable}`}>
-      <body className="font-sans antialiased">{children}</body>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${suisse.variable} ${brand.variable}`}
+    >
+      <body className="font-sans antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }

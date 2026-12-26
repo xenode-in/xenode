@@ -4,7 +4,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   agentRules: false,
-  transpilePackages: ["@xenode/config"],
+  transpilePackages: ["@xenode/config", "@xenode/ui"],
   async headers() {
     return [
       {

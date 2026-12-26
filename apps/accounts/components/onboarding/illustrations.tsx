@@ -6,18 +6,18 @@ import { motion } from "framer-motion";
  * On-brand animated onboarding illustrations, in the spirit of the v1 wizard
  * (welcome balloons, recovery kit, preferences, giving heart) but rebuilt as
  * compact, original framer-motion SVGs using the Xenode palette
- * (--primary #003fba, teal accent). `currentColor` + CSS vars keep them
+ * (primary and secondary tones). `currentColor` + CSS vars keep them
  * theme-aware.
  */
 
-const BLUE = "#003fba";
-const BLUE_SOFT = "#3f6fe0";
+const PRIMARY = "var(--primary)";
+const PRIMARY_SOFT = "var(--chart-3)";
 const TEAL = "#17b8a6";
 const PINK = "#f06fae";
 
 export function WelcomeBalloons({ className }: { className?: string }) {
   const balloons: Array<{ x: number; fill: string; delay: number }> = [
-    { x: 70, fill: BLUE, delay: 0 },
+    { x: 70, fill: PRIMARY, delay: 0 },
     { x: 120, fill: TEAL, delay: 0.4 },
     { x: 170, fill: PINK, delay: 0.8 },
   ];
@@ -50,12 +50,12 @@ export function WelcomeBalloons({ className }: { className?: string }) {
         cx="120"
         cy="188"
         r="14"
-        fill={BLUE}
+        fill={PRIMARY}
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
         transition={{ type: "spring", delay: 0.3 }}
       />
-      <rect x="106" y="196" width="28" height="34" rx="12" fill={BLUE_SOFT} />
+      <rect x="106" y="196" width="28" height="34" rx="12" fill={PRIMARY_SOFT} />
     </svg>
   );
 }
@@ -72,7 +72,7 @@ export function RecoveryShield({ className }: { className?: string }) {
       <motion.path
         d="M120 40 L180 62 V118 C180 158 154 186 120 200 C86 186 60 158 60 118 V62 Z"
         fill="#e8efff"
-        stroke={BLUE}
+        stroke={PRIMARY}
         strokeWidth="3"
         initial={{ pathLength: 0, opacity: 0 }}
         animate={{ pathLength: 1, opacity: 1 }}
@@ -84,8 +84,8 @@ export function RecoveryShield({ className }: { className?: string }) {
         transition={{ type: "spring", delay: 0.6 }}
         style={{ transformOrigin: "120px 118px" }}
       >
-        <circle cx="120" cy="106" r="20" fill="none" stroke={BLUE} strokeWidth="6" />
-        <rect x="104" y="118" width="32" height="30" rx="6" fill={BLUE} />
+        <circle cx="120" cy="106" r="20" fill="none" stroke={PRIMARY} strokeWidth="6" />
+        <rect x="104" y="118" width="32" height="30" rx="6" fill={PRIMARY} />
         <circle cx="120" cy="130" r="4" fill="#ffffff" />
         <rect x="118" y="132" width="4" height="9" rx="2" fill="#ffffff" />
       </motion.g>
@@ -113,14 +113,14 @@ export function PreferencesScene({ className }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <rect x="46" y="58" width="148" height="112" rx="14" fill="#e8efff" stroke={BLUE} strokeWidth="3" />
+      <rect x="46" y="58" width="148" height="112" rx="14" fill="#e8efff" stroke={PRIMARY} strokeWidth="3" />
       <motion.g
         initial={{ rotate: 0 }}
         animate={{ rotate: 360 }}
         transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
         style={{ transformOrigin: "84px 100px" }}
       >
-        <circle cx="84" cy="100" r="16" fill="none" stroke={BLUE} strokeWidth="6" />
+        <circle cx="84" cy="100" r="16" fill="none" stroke={PRIMARY} strokeWidth="6" />
         {Array.from({ length: 8 }).map((_, i) => (
           <rect
             key={i}
@@ -129,7 +129,7 @@ export function PreferencesScene({ className }: { className?: string }) {
             width="6"
             height="10"
             rx="2"
-            fill={BLUE}
+            fill={PRIMARY}
             transform={`rotate(${i * 45} 84 100)`}
           />
         ))}
@@ -178,7 +178,7 @@ export function GivingHeart({ className }: { className?: string }) {
           cx={70 + i * 33}
           cy={70}
           r="3.5"
-          fill={i % 2 ? PINK : BLUE}
+          fill={i % 2 ? PINK : PRIMARY}
           animate={{ y: [0, -10, 0], opacity: [0, 1, 0] }}
           transition={{ duration: 2, repeat: Infinity, delay: i * 0.3 }}
         />

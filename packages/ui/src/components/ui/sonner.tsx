@@ -24,35 +24,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
 
   const currentTheme = theme === "system" ? resolvedTheme : theme;
 
-  // Define theme-specific styling
-  const themeStyles = (() => {
-    switch (currentTheme) {
-      case "light":
-        return {
-          "--normal-bg": "#f0f4ff",
-          "--normal-text": "#00297a",
-          "--normal-border": "rgba(0, 41, 122, 0.1)",
-          "--border-radius": "12px",
-          "--toast-border": "1px solid rgba(0, 41, 122, 0.2)",
-        };
-      case "dark":
-        return {
-          "--normal-bg": "#18181b", // zinc-950
-          "--normal-text": "#f4f4f5", // zinc-100
-          "--normal-border": "rgba(255, 255, 255, 0.1)",
-          "--border-radius": "12px",
-          "--toast-border": "1px solid rgba(255, 255, 255, 0.1)",
-        };
-      default:
-        // System fallback
-        return {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        };
-    }
-  })();
+  const themeStyles = {
+    "--normal-bg": "var(--popover)",
+    "--normal-text": "var(--popover-foreground)",
+    "--normal-border": "var(--border)",
+    "--border-radius": "var(--radius)",
+  };
 
   if (!mounted) return null;
 
@@ -64,12 +41,12 @@ const Toaster = ({ ...props }: ToasterProps) => {
         style: {
           background: "var(--normal-bg)",
           color: "var(--normal-text)",
-          border: "var(--normal-border)",
+          border: "1px solid var(--normal-border)",
           borderRadius: "var(--border-radius)",
         },
         classNames: {
           toast:
-            "group toast group-[.toaster]:bg-[var(--normal-bg)] group-[.toaster]:text-[var(--normal-text)] group-[.toaster]:border-[var(--toast-border)] group-[.toaster]:shadow-lg",
+            "group toast group-[.toaster]:bg-[var(--normal-bg)] group-[.toaster]:text-[var(--normal-text)] group-[.toaster]:border-border group-[.toaster]:shadow-lg",
           description: "group-[.toast]:text-muted-foreground",
           actionButton:
             "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",

@@ -187,19 +187,13 @@ export default async function RootLayout({
         <NonceProvider nonce={nonce}>
         <PostHogProvider>
           <QueryProvider>
-            <ThemeProvider
-              nonce={nonce}
-              attribute="class"
-              defaultTheme="system"
-              enableSystem
-              disableTransitionOnChange
-            >
+            <ThemeProvider nonce={nonce}>
               <Suspense fallback={null}>
                 <CampaignBannerServer />
               </Suspense>
               {children}
+              <Toaster />
             </ThemeProvider>
-            <Toaster />
           </QueryProvider>
         </PostHogProvider>
         </NonceProvider>

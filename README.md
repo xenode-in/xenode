@@ -20,6 +20,14 @@ database models, Space authorization, identity helpers, crypto primitives,
 React key state, key handoff, uploads, Photos projection, media processing, and
 realtime tickets.
 
+## Appearance
+
+Accounts, Drive, Photos and Labs use the same appearance controls from
+`@xenode/ui`. The default is Dark with Xenode Green. Open the palette to
+choose Dark, Light or System and a preset or custom color. Changing the mode
+keeps the color. Text and button shades adapt for contrast. Each app remembers
+its own choices in this browser and updates other tabs on the same origin.
+
 ## Security model
 
 - Accounts is the only user identity authority. Drive and Photos accept only

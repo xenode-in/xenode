@@ -15,7 +15,7 @@
  */
 
 :root {
-  --primary-hover: #0034a0;
+  --primary-hover: color-mix(in srgb, var(--primary) 88%, black);
   --destructive-foreground: #ffffff;
   --success: #1f7a4d;
   --warning: #b45309;
@@ -25,7 +25,7 @@
 
 .dark,
 .force-dark {
-  --primary-hover: #ffffff;
+  --primary-hover: color-mix(in srgb, var(--primary) 80%, white);
   --destructive-foreground: #1a0508;
   --success: #57caa0;
   --warning: #f0a860;
@@ -693,8 +693,8 @@
     padding: 48px;
     overflow: hidden;
     border-right: 1px solid var(--border);
-    color: #f4f7ff;
-    background: linear-gradient(160deg, #062b75 0%, #003fba 55%, #0043c8 100%);
+    color: #fafafa;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--xenode-color) 22%, #040604), color-mix(in srgb, var(--xenode-color) 44%, #060906));
   }
 
   .auth-brand-panel::after {
@@ -717,7 +717,7 @@
     border-radius: 50%;
     background: radial-gradient(
       circle,
-      rgba(120, 165, 255, 0.5),
+      color-mix(in srgb, var(--xenode-color) 36%, transparent),
       transparent 62%
     );
     pointer-events: none;
@@ -993,6 +993,11 @@
     gap: 12px;
     width: 100%;
     margin-bottom: 22px;
+  }
+
+  .onb-step .xenode-colors {
+    width: 100%;
+    margin: 0 0 20px;
   }
 
   .onb-theme-card {

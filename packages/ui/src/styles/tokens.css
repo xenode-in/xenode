@@ -59,76 +59,70 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
-:root {
+
+/* The accent is independent of next-themes' light/dark class. Keep the
+   original Xenode Green surfaces for the default, including before paint. */
+:root, .force-dark {
   --radius: 0.625rem;
-  --plyr-color-main: var(--primary);
-  /* Premium light theme (Xenode blue) */
-  --background: #f7f9ff;
-  --foreground: #06183a;
-  --card: #ffffff;
-  --card-foreground: #06183a;
-  --popover: #ffffff;
-  --popover-foreground: #06183a;
-  --primary: #003fba;
-  --primary-foreground: #ffffff;
-  --secondary: #e8efff;
-  --secondary-foreground: #062b75;
-  --muted: #edf2fb;
-  --muted-foreground: #51617d;
-  --accent: #e3ecff;
-  --accent-foreground: #062b75;
+  --xenode-color: var(--custom-color, #7cb686);
+  --background: color-mix(in srgb, var(--xenode-color) 7%, white);
+  --foreground: color-mix(in srgb, var(--xenode-color) 14%, #080b09);
+  --card: #fff;
+  --primary: #30683e;
+  --primary-foreground: #fff;
+  --muted: color-mix(in srgb, var(--xenode-color) 13%, white);
+  --muted-foreground: color-mix(in srgb, var(--foreground) 72%, white);
+  --border: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --input: color-mix(in srgb, var(--foreground) 25%, transparent);
+  --sidebar: var(--card);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: #d6e0f2;
-  --input: #c5d2e8;
-  --ring: #0043c8;
-  --chart-1: #003fba;
-  --chart-2: #1664ff;
-  --chart-3: #6498ff;
-  --chart-4: #06183a;
-  --chart-5: #0043c8;
-  --sidebar: #ffffff;
-  --sidebar-foreground: #06183a;
-  --sidebar-primary: #003fba;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #edf2fb;
-  --sidebar-accent-foreground: #06183a;
-  --sidebar-border: #d6e0f2;
-  --sidebar-ring: #0043c8;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --accent: color-mix(in srgb, var(--primary) 15%, var(--background));
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --plyr-color-main: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: color-mix(in srgb, var(--primary) 75%, black);
+  --chart-3: color-mix(in srgb, var(--primary) 70%, white);
+  --chart-4: var(--muted-foreground);
+  --chart-5: var(--foreground);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
-.dark,
-.force-dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+:root:not(.light), .force-dark {
+  --background: #0f1a12;
+  --foreground: #e8e4d9;
+  --card: #1a2e1d;
+  --sidebar: #121e15;
+  --primary: #7cb686;
+  --primary-foreground: var(--background);
+  --muted: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  --muted-foreground: color-mix(in srgb, var(--foreground) 73%, var(--background));
+  --border: color-mix(in srgb, var(--foreground) 12%, transparent);
+  --input: color-mix(in srgb, var(--foreground) 21%, transparent);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Keep accent text and filled buttons legible even for black or white picks. */
+:root.light[data-accent] {
+  --primary: oklch(from var(--xenode-color) min(l, .48) min(c, .16) h);
+}
+:root:not(.light)[data-accent], [data-accent] .force-dark {
+  --background: color-mix(in srgb, var(--xenode-color) 12%, #050505);
+  --foreground: color-mix(in srgb, var(--xenode-color) 9%, white);
+  --card: color-mix(in srgb, var(--xenode-color) 19%, #0c0c0c);
+  --sidebar: color-mix(in srgb, var(--xenode-color) 14%, #080808);
+  --primary: oklch(from var(--xenode-color) max(l, .76) min(c, .14) h);
 }
 
 @layer base {
@@ -143,13 +137,96 @@
 @layer components {
   .theme-gradient-background {
     background:
-      radial-gradient(circle at 18% -10%, rgba(80, 130, 255, 0.18), transparent 34%),
-      radial-gradient(circle at 84% 8%, rgba(124, 182, 134, 0.14), transparent 30%),
-      linear-gradient(180deg, #ffffff 0%, #f1f5ff 100%);
+      radial-gradient(circle at 18% -10%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 42%),
+      linear-gradient(268deg, var(--background), var(--card));
   }
 
-  :is(.dark, .force-dark) .theme-gradient-background {
-    background: linear-gradient(268deg, #09090b 4.2%, #18181b 98.63%);
+  .xenode-appearance-trigger {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--input);
+    color: var(--foreground);
+    cursor: pointer;
+  }
+  .xenode-appearance-trigger:hover, .xenode-appearance-trigger[data-state="open"] {
+    background: var(--accent);
+    color: var(--primary);
+  }
+  .xenode-appearance-panel {
+    width: min(304px, 100vw - 24px);
+    padding: 18px;
+    border-radius: 16px;
+    box-shadow: 0 12px 40px #0003;
+  }
+  .xenode-appearance-panel h2 {
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -.02em;
+    margin: 0 0 14px;
+  }
+  .xenode-appearance { max-width: 380px; }
+  .xenode-modes {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 3px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--muted);
+  }
+  .xenode-modes button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 9px 0;
+    border-radius: 8px;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    font-size: 13px;
+  }
+  .xenode-modes button[aria-pressed=true] {
+    color: var(--foreground);
+    background: var(--card);
+    box-shadow: 0 1px 5px #0002;
+  }
+  .xenode-modes button:hover { color: var(--primary); }
+  .xenode-colors { margin-block: 18px 4px; }
+  .xenode-swatches, .xenode-color-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .xenode-color-label { margin: 0 0 12px; font-size: 14px; }
+  .xenode-color-label span { color: var(--muted-foreground); font-size: 13px; }
+  .xenode-swatches button, .xenode-custom {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(11%, 28px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .xenode-swatches button[aria-pressed=true], .xenode-custom[data-active=true] {
+    box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--foreground);
+  }
+  .xenode-custom input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+  .xenode-custom:focus-within, .xenode-appearance-trigger:focus-visible,
+  .xenode-appearance button:focus-visible, .xenode-swatches button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 4px;
   }
 }
 

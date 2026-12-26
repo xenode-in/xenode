@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { createAurora, paintStars } from "./aurora";
+import { useAccent, xenodeGreen } from "@xenode/ui/theme-provider";
+import { auroraPalette, createAurora, paintStars } from "./aurora";
 import { useReader } from "./Journal";
 
 const preference = "(prefers-reduced-motion: reduce)";
@@ -13,6 +14,7 @@ function subscribe(callback: () => void) {
 }
 
 export function Artwork() {
+  const accent = useAccent();
   const sky = useRef<HTMLCanvasElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useSyncExternalStore(
@@ -25,6 +27,7 @@ export function Artwork() {
   const reading = Boolean(useReader());
   const controls = useRef<{
     sync: (active: boolean, still: boolean) => void;
+    recolor: (color: string) => void;
     replay: () => void;
   }>(null);
 
@@ -35,6 +38,7 @@ export function Artwork() {
       background = backdrop.getContext("2d");
     if (!ctx || !background) return;
     const hero = layer.parentElement!;
+    let colors = auroraPalette(xenodeGreen);
     let render: ReturnType<typeof createAurora> | undefined;
     const pointer = { x: 0, y: 0 };
     const target = { ...pointer };
@@ -52,7 +56,7 @@ export function Artwork() {
       pointer.x += (target.x - pointer.x) * damping;
       pointer.y += (target.y - pointer.y) * damping;
       time += dt;
-      render?.(time, progress, pointer);
+      render?.(time, progress, pointer, colors);
       id = requestAnimationFrame(tick);
     }
     function schedule() {
@@ -71,7 +75,7 @@ export function Artwork() {
       if (!width || !height) return;
       paintStars(background, width, height, devicePixelRatio);
       render = createAurora(ctx, width, height);
-      render(time, progress, pointer);
+      render(time, progress, pointer, colors);
     });
     function move(event: PointerEvent) {
       if (!active || event.pointerType === "touch") return;
@@ -95,9 +99,13 @@ export function Artwork() {
           progress = 0;
           leave();
           pointer.x = pointer.y = 0;
-          render?.(time, progress, pointer);
+          render?.(time, progress, pointer, colors);
         }
         schedule();
+      },
+      recolor(color) {
+        colors = auroraPalette(color);
+        render?.(time, progress, pointer, colors);
       },
       replay() {
         time = 0;
@@ -115,6 +123,10 @@ export function Artwork() {
       hero.removeEventListener("pointerleave", leave);
     };
   }, []);
+
+  useEffect(() => {
+    controls.current?.recolor(accent);
+  }, [accent]);
 
   useEffect(() => {
     if (reduced !== null)

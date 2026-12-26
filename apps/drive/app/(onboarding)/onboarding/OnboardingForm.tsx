@@ -4,7 +4,7 @@ import { getPublicProductOrigin } from "@xenode/config/client";
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTheme } from "next-themes";
+import { Appearance } from "@xenode/ui/components/appearance";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { consumePostAuthRedirect } from "@/lib/postAuthRedirect";
@@ -17,7 +17,6 @@ const ACCOUNTS_ORIGIN =
 
 export function OnboardingForm() {
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const [selectedPlan, setSelectedPlan] = useState("free");
   const [plans, setPlans] = useState<IPlan[]>([]);
   const [isPending, startTransition] = useTransition();
@@ -99,19 +98,7 @@ export function OnboardingForm() {
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium">Theme</h2>
-          <div className="flex flex-wrap gap-2">
-            {(["light", "dark", "system"] as const).map((value) => (
-              <Button
-                key={value}
-                type="button"
-                variant={theme === value ? "default" : "outline"}
-                size="sm"
-                onClick={() => setTheme(value)}
-              >
-                {value[0].toUpperCase() + value.slice(1)}
-              </Button>
-            ))}
-          </div>
+          <Appearance />
         </section>
 
         <section className="space-y-3">

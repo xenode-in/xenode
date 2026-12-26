@@ -6,7 +6,9 @@ Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
 ## Homepage animation
 
-The blue aurora is drawn locally on canvas. Replay returns to its opening
+The aurora is drawn locally on canvas. The palette button changes the mode and
+color. Labs defaults to dark mode with Xenode Green and remembers each
+choice in this browser on the Labs origin. Replay returns to its opening
 frame and Pause freezes it. Reduced motion starts on a still frame until
 the visitor opts in. Playback suspends when the hero is offscreen, a post
 is open or the tab is hidden.

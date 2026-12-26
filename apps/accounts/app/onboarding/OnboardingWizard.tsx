@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Sun,
 } from "lucide-react";
+import { AccentPicker } from "@xenode/ui/components/appearance";
 import { useTheme } from "next-themes";
 import { generateRecoveryMnemonic } from "@xenode/crypto-core";
 import {
@@ -102,7 +103,7 @@ export function OnboardingWizard({
   const [usernameChoice, setUsernameChoice] = useState(username);
 
   const { theme, setTheme } = useTheme();
-  const themeChoice = (theme as ThemeChoice) ?? "system";
+  const themeChoice = (theme as ThemeChoice) ?? "dark";
 
   // Storage region — chosen here once and locked for the account.
   // With a single location there is nothing to choose, so that step is skipped.
@@ -551,6 +552,7 @@ export function OnboardingWizard({
                     </button>
                   ))}
                 </div>
+                <AccentPicker />
                 <button className="button button-block" onClick={nextStep}>
                   Continue
                 </button>
