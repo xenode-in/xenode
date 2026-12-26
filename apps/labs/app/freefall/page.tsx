@@ -3,7 +3,7 @@ import Showcase from "../voice/Showcase";
 import { Header, pageMetadata } from "../Shell";
 
 export const metadata = pageMetadata(
-  product.name + " — Xenode Labs",
+  product.name + " — Xenode",
   product.description,
   product.path,
 );

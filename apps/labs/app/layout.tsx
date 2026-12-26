@@ -28,7 +28,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <ThemeProvider>
           {children}
           <footer className={styles.footer}>
-            © {new Date().getUTCFullYear()} Xenode Labs
+            © {new Date().getUTCFullYear()} Xenode
             <a href="#top">Back to top ↑</a>
           </footer>
         </ThemeProvider>

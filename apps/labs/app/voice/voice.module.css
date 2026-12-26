@@ -1,3 +1,23 @@
+/* Include the shared header, footer and portalled mode menu on this route. */
+:global(body):has(.page) {
+  --background: light-dark(#fffaf7, #100d14);
+  --foreground: light-dark(#211821, #fff7f5);
+  --muted-foreground: light-dark(#68575f, #c9bbc9);
+  --card: light-dark(#fff, #211b27);
+  --muted: light-dark(#f7ece9, #2b222f);
+  --accent: var(--muted);
+  --primary: light-dark(#b73336, #ff9279);
+  --primary-foreground: light-dark(#fff, #241017);
+  --ring: var(--primary);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --violet: light-dark(#7241bd, #c1a0ff);
+  --rose: light-dark(#bb2766, #ff80ad);
+  --border: color-mix(in srgb, var(--foreground) 14%, transparent);
+  --input: color-mix(in srgb, var(--foreground) 23%, transparent);
+  background: var(--background);
+  color: var(--foreground);
+}
 .page {
   width: var(--labs-width);
   margin: auto;
@@ -243,6 +263,12 @@
 .features svg {
   color: var(--primary);
   margin-bottom: 20px;
+}
+.features article:nth-child(2) svg {
+  color: var(--rose);
+}
+.features article:nth-child(3) svg {
+  color: var(--violet);
 }
 .features h3,
 .price h3 {

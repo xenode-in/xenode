@@ -21,11 +21,11 @@ export function Header({ children }: { children?: React.ReactNode }) {
   return (
     <header id="top" className={styles.header}>
       <Link className={styles.brand} href="/">
-        Xenode Labs
+        Xenode
       </Link>
       {children}
       <div className={styles.tools}>
-        <ThemeMenu />
+        <ThemeMenu showAccent={!children} />
         {children ? (
           <Link className={styles.visit} href="/#products">
             <ArrowLeft size={16} />
@@ -33,7 +33,7 @@ export function Header({ children }: { children?: React.ReactNode }) {
           </Link>
         ) : (
           <a className={styles.visit} href={getServerProductOrigin("drive")}>
-            Visit Xenode <ArrowUpRight size={16} />
+            Open Drive <ArrowUpRight size={16} />
           </a>
         )}
       </div>

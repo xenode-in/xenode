@@ -9,8 +9,8 @@ import { product } from "./voice/product";
 import s from "./portfolio.module.css";
 
 export const metadata = pageMetadata(
-  "Xenode Labs",
-  "Explore the products we build at Xenode Labs.",
+  "Xenode",
+  "Explore voice control, private cloud storage and photos from Xenode.",
   "/",
 );
 
@@ -72,9 +72,7 @@ export default function Home() {
       <div className={hero.hero}>
         <Header />
         <div className={hero.intro}>
-          <h1>
-            Xenode <em>Labs</em>
-          </h1>
+          <h1>Xenode</h1>
           <p>Voice control and private storage for your files and photos.</p>
           <a href="#products">
             Explore products <ArrowDown size={17} />

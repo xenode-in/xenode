@@ -6,7 +6,7 @@ Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
 ## Appearance
 
-Labs uses the shared Xenode appearance menu, fonts and UI tokens. Dark mode and Xenode Green are the defaults. Product illustrations retain their own palettes.
+The public wordmark is Xenode. The portfolio uses the shared appearance menu and defaults to dark mode with Xenode Green. Freefall uses the same mode preference and its own coral, rose and violet palette, independent of the homepage accent.
 
 The original aurora leads into the product grid at `/#products`. Its playback pauses offscreen and in hidden tabs. Reduced motion starts on a still frame. The palette also changes the aurora.
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#17111e"/>
+  <defs>
+    <linearGradient id="voice" x1="9" y1="32" x2="55" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffac64"/>
+      <stop offset=".5" stop-color="#ff678d"/>
+      <stop offset="1" stop-color="#bc91ff"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 29v6m10-14v22m10-30v38m10-28v18m10-13v8" fill="none" stroke="url(#voice)" stroke-linecap="round" stroke-width="6"/>
+</svg>

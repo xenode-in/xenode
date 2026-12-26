@@ -73,7 +73,9 @@ export function AccentPicker() {
   );
 }
 
-export function Appearance() {
+type AppearanceProps = { showAccent?: boolean };
+
+export function Appearance({ showAccent = true }: AppearanceProps) {
   const { theme, setTheme } = useTheme();
   const mode = useSyncExternalStore(
     subscribe,
@@ -95,12 +97,12 @@ export function Appearance() {
           </button>
         ))}
       </div>
-      <AccentPicker />
+      {showAccent && <AccentPicker />}
     </div>
   );
 }
 
-export function ThemeMenu() {
+export function ThemeMenu({ showAccent = true }: AppearanceProps) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -121,7 +123,7 @@ export function ThemeMenu() {
         className="xenode-appearance-panel"
       >
         <h2>Appearance</h2>
-        <Appearance />
+        <Appearance showAccent={showAccent} />
       </PopoverContent>
     </Popover>
   );
