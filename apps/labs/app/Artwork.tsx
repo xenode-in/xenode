@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import { createField } from "./field";
-import { stillTime } from "./scene";
+import { createAurora, paintStars } from "./aurora";
 import { useReader } from "./Journal";
 
 const preference = "(prefers-reduced-motion: reduce)";
@@ -32,41 +31,33 @@ export function Artwork() {
   useEffect(() => {
     const backdrop = sky.current!;
     const layer = canvas.current!;
-    const ctx = layer.getContext("2d"),
+    const ctx = layer.getContext("2d", { alpha: false }),
       background = backdrop.getContext("2d");
     if (!ctx || !background) return;
     const hero = layer.parentElement!;
-    const brand = hero.querySelector(".brand")!;
-    const font = getComputedStyle(brand).fontFamily;
-    const name = brand.textContent!.trim();
-    let field: ReturnType<typeof createField> | undefined;
-    let disposed = false;
-    const pointer = { x: 0, y: 0, strength: 0 };
+    let render: ReturnType<typeof createAurora> | undefined;
+    const pointer = { x: 0, y: 0 };
     const target = { ...pointer };
     let active = false,
       visible = false;
-    let time = matchMedia(preference).matches ? stillTime : 0;
+    let time = 0;
     let last = 0,
       id = 0,
       progress = 0;
-    function render() {
-      field?.draw(time, progress, pointer);
-    }
     function tick(now: number) {
       const dt = Math.max(0, Math.min(0.1, (now - last) * 0.001));
       last = now;
       progress = Math.max(0, window.scrollY / hero.clientHeight);
-      const damping = 1 - Math.exp(-dt * 8);
+      const damping = 1 - Math.exp(-dt * 3);
       pointer.x += (target.x - pointer.x) * damping;
       pointer.y += (target.y - pointer.y) * damping;
-      pointer.strength += (target.strength - pointer.strength) * damping;
       time += dt;
-      render();
+      render?.(time, progress, pointer);
       id = requestAnimationFrame(tick);
     }
     function schedule() {
       cancelAnimationFrame(id);
-      if (field && active && visible && !document.hidden) {
+      if (active && visible && !document.hidden) {
         last = performance.now();
         id = requestAnimationFrame(tick);
       }
@@ -76,66 +67,51 @@ export function Artwork() {
       schedule();
     });
     const resize = new ResizeObserver(() => {
-      field?.resize();
-      render();
-      hero.dataset.artwork = "ready";
+      const { clientWidth: width, clientHeight: height } = layer;
+      if (!width || !height) return;
+      paintStars(background, width, height, devicePixelRatio);
+      render = createAurora(ctx, width, height);
+      render(time, progress, pointer);
     });
     function move(event: PointerEvent) {
-      if (!active || (event.target as Element).closest("button, a")) {
-        leave();
-        return;
-      }
+      if (!active || event.pointerType === "touch") return;
       const rect = layer.getBoundingClientRect();
-      if (target.strength === 0) {
-        pointer.x = event.clientX - rect.left;
-        pointer.y = event.clientY - rect.top;
-      }
-      target.x = event.clientX - rect.left;
-      target.y = event.clientY - rect.top;
-      target.strength = 1;
+      target.x = (event.clientX - rect.left) / rect.width - 0.5;
+      target.y = (event.clientY - rect.top) / rect.height - 0.5;
     }
     function leave() {
-      target.strength = 0;
+      target.x = target.y = 0;
     }
     visibility.observe(layer);
-    document.fonts
-      .load(`italic 30px ${font}`, name)
-      .catch(() => [])
-      .then(() => {
-        if (disposed) return;
-        field = createField(background, ctx, font, name);
-        resize.observe(layer);
-        schedule();
-      });
+    resize.observe(layer);
     document.addEventListener("visibilitychange", schedule);
     hero.addEventListener("pointermove", move);
-    hero.addEventListener("pointerdown", move);
     hero.addEventListener("pointerleave", leave);
     controls.current = {
       sync(run, still) {
         active = run;
         if (still) {
-          time = stillTime;
+          time = 0;
           progress = 0;
-          pointer.strength = target.strength = 0;
-          render();
+          leave();
+          pointer.x = pointer.y = 0;
+          render?.(time, progress, pointer);
         }
         schedule();
       },
       replay() {
         time = 0;
+        leave();
+        pointer.x = pointer.y = 0;
       },
     };
     return () => {
-      disposed = true;
-      delete hero.dataset.artwork;
       controls.current = null;
       cancelAnimationFrame(id);
       resize.disconnect();
       visibility.disconnect();
       document.removeEventListener("visibilitychange", schedule);
       hero.removeEventListener("pointermove", move);
-      hero.removeEventListener("pointerdown", move);
       hero.removeEventListener("pointerleave", leave);
     };
   }, []);

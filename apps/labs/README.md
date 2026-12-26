@@ -6,11 +6,10 @@ Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
 ## Homepage animation
 
-The glass lettering and particle positions come from the header wordmark
-in Xenode’s italic brand font. Replay restarts the eclipse. Pause freezes
-the artwork. Reduced motion starts on a still frame until the visitor opts
-in. The scene follows normal page scrolling and suspends playback while a
-post is open or the tab is hidden.
+The blue aurora is drawn locally on canvas. Replay returns to its opening
+frame and Pause freezes it. Reduced motion starts on a still frame until
+the visitor opts in. Playback suspends when the hero is offscreen, a post
+is open or the tab is hidden.
 
 ## Write a journal entry
 

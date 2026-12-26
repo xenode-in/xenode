@@ -17,10 +17,12 @@ a, button, select { cursor: pointer; transition: color .2s, background .2s, bord
 
 .hero {
   position: relative;
-  container-type: size;
   isolation: isolate;
-  height: clamp(690px, 100svh, 1280px);
-  background: radial-gradient(ellipse at 50% 48%, #030a18, transparent 68%), var(--night);
+  height: clamp(600px, 100svh, 1280px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 62% at 48% 72%, #03205a, transparent 80%),
+    linear-gradient(#01040e, #030e29 58%, var(--night));
 }
 
 .hero canvas, .hero::after {
@@ -32,17 +34,15 @@ a, button, select { cursor: pointer; transition: color .2s, background .2s, bord
   z-index: -2;
 }
 
-.hero .sky {
-  mask-image: linear-gradient(transparent, black 16%, black 75%, transparent 100%);
-}
 .hero .field {
-  height: calc(100% + 180px);
-  mask-image: linear-gradient(black calc(100% - 130px), transparent 100%);
+  mix-blend-mode: screen;
 }
 .hero::after {
   content: "";
   z-index: -1;
-  background: radial-gradient(ellipse max(360px, 33%) 22% at 50% 73%, var(--night) 28%, transparent);
+  background:
+    linear-gradient(#01040d9c, transparent 20%, transparent 80%, var(--night)),
+    radial-gradient(ellipse 40% 29% at 50% 40%, #01091aab 15%, transparent);
 }
 
 header, nav, .controls, footer, .journal-header, .visit, .cta, footer a, .byline, h3 {
@@ -56,7 +56,7 @@ header {
   justify-content: space-between;
   font-size: 15px;
 }
-.brand, h1 span {
+.brand, em {
   font-family: var(--font-brand), serif;
   font-style: italic;
 }
@@ -73,31 +73,25 @@ nav a:hover, .current, footer a:hover { color: white; }
 .visit:hover, .circle:hover, select:hover { background: #ffffff1c; border-color: #ffffff80; }
 
 .intro {
-  /* Match the first eclipse frame while the canvas waits for the font. */
-  --initial: clamp(0px, 42cqh - 221px, 15.5cqh);
   position: absolute;
   width: 100%;
-  top: 56%;
-  transform: translateY(var(--rise, var(--initial)));
+  top: 42%;
+  transform: translateY(-50%);
   text-align: center;
   padding: 0 20px;
 }
 h1 {
-  font-size: clamp(72px, min(8.4vw, 11.8svh), 148px);
+  font-size: clamp(76px, min(8.4vw, 14svh), 154px);
   line-height: 1.12;
-  letter-spacing: -.046em;
+  letter-spacing: -.066em;
+  word-spacing: .05em;
   color: white;
 }
-h1 span {
-  position: absolute;
-  left: 50%;
-  top: calc(-23.3cqh - var(--initial));
-  transform: translate(-50%, -50%);
-  font-size: min(21cqw, 29cqh);
+em {
+  font-size: .94em;
   letter-spacing: -.055em;
-  color: #b8cfff;
+  color: #c3d9ff;
 }
-.hero[data-artwork] h1 span { opacity: 0; }
 .intro p {
   font-size: clamp(17px, 1.45vw, 24px);
   letter-spacing: -.02em;
@@ -179,14 +173,14 @@ article .cta { margin-left: 0; }
 
 @media (max-width: 760px) {
   .hero { height: clamp(660px, 100svh, 960px); }
+  .hero .field { mask-image: radial-gradient(ellipse 70% 23% at 50% 36%, #0006 40%, black); }
   header { height: 72px; font-size: 14px; }
   nav { position: static; transform: none; gap: 20px; margin-left: auto; }
   .current { display: none; }
   .brand { font-size: 26px; }
   .visit { margin-left: 20px; font-size: 0; padding: 9px; gap: 0; }
-  .intro { top: 58%; --initial: clamp(0px, 42cqh - 245px, 15.5cqh); }
-  h1 { font-size: min(14.5vw, 80px); }
-  h1 span { top: calc(-25.3cqh - var(--initial)); font-size: 26cqw; }
+  .intro { top: 40%; }
+  h1 { font-size: min(13.6vw, 80px); }
   .intro p { max-width: 340px; }
   .controls { bottom: 26px; }
   #journal { padding: 40px 0 64px; }
@@ -205,7 +199,6 @@ article .cta { margin-left: 0; }
   label svg { right: 11px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intro { --initial: 0px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
