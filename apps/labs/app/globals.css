@@ -5,7 +5,7 @@
 
 :root {
   --night: color-mix(in srgb, var(--background) 36%, black);
-  --haze: color-mix(in srgb, var(--xenode-color) 22%, var(--night));
+  --haze: var(--card);
   --line: var(--border);
   --title: #fff;
   --subtitle: color-mix(in srgb, var(--foreground) 87%, var(--night));
@@ -17,7 +17,7 @@
   --title: var(--foreground);
   --subtitle: var(--muted-foreground);
 }
-.light .hero .field { mix-blend-mode: multiply; filter: invert(1) hue-rotate(180deg); opacity: .65; }
+.light .hero .field { mix-blend-mode: multiply; filter: invert(1) hue-rotate(180deg) saturate(.55); opacity: .5; }
 .light .hero .sky { opacity: .2; }
 
 html { scroll-behavior: smooth; }
@@ -48,6 +48,8 @@ a, button, select { cursor: pointer; transition: color .2s, background .2s, bord
 
 .hero .field {
   mix-blend-mode: screen;
+  filter: saturate(.55);
+  opacity: .88;
 }
 .hero::after {
   content: "";
@@ -154,7 +156,7 @@ select {
 option { background: var(--night); }
 #journal label svg { position: absolute; right: 15px; top: calc(50% - 8px); pointer-events: none; }
 .posts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 24px; }
-.cover { aspect-ratio: 1.55; border-radius: var(--radius); overflow: hidden; background: var(--xenode-color) center / cover; background-blend-mode: luminosity; }
+.cover { aspect-ratio: 1.55; border-radius: var(--radius); overflow: hidden; background: var(--muted) center / cover; filter: grayscale(.85); }
 .threads { background-image: url(/threads.svg); }
 .layers { background-image: url(/layers.svg); }
 .lens { background-image: url(/lens.svg); }

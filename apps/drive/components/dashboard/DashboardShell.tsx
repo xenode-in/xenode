@@ -82,8 +82,8 @@ function SidebarNav({
             <Icon
               className={`w-4 h-4 ${
                 isActive
-                  ? "text-sidebar-accent-foreground"
-                  : "text-sidebar-foreground/70 group-hover:text-sidebar-foreground"
+                  ? "text-primary"
+                  : "text-sidebar-foreground/70 group-hover:text-primary"
               }`}
             />
             {item.label}

@@ -25,7 +25,8 @@ realtime tickets.
 Accounts, Drive, Photos and Labs use the same appearance controls from
 `@xenode/ui`. The default is Dark with Xenode Green. Open the palette to
 choose Dark, Light or System and a preset or custom color. Changing the mode
-keeps the color. Text and button shades adapt for contrast. Each app remembers
+keeps the color. Page, card and sidebar surfaces stay neutral. Icons and primary
+actions use the selected color with adjustments for contrast. Each app remembers
 its own choices in this browser and updates other tabs on the same origin.
 
 ## Security model

@@ -270,7 +270,7 @@ function SidebarNav({
         );
         const content = (
           <>
-            <Icon className="size-4" />
+            <Icon className={cn("size-4 group-hover:text-primary", active && "text-primary")} />
             {text}
             {active ? <ChevronRight className="ml-auto size-3 text-primary/60" /> : null}
           </>

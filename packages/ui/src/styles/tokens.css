@@ -60,17 +60,17 @@
 }
 
 
-/* The accent is independent of next-themes' light/dark class. Keep the
-   original Xenode Green surfaces for the default, including before paint. */
+/* Surfaces depend only on mode. Reserve the user color for primary actions,
+   iconography, focus and selection. */
 :root, .force-dark {
   --radius: 0.625rem;
   --xenode-color: var(--custom-color, #7cb686);
-  --background: color-mix(in srgb, var(--xenode-color) 7%, white);
-  --foreground: color-mix(in srgb, var(--xenode-color) 14%, #080b09);
+  --background: #fafafa;
+  --foreground: #18181b;
   --card: #fff;
   --primary: #30683e;
   --primary-foreground: #fff;
-  --muted: color-mix(in srgb, var(--xenode-color) 13%, white);
+  --muted: #f2f2f3;
   --muted-foreground: color-mix(in srgb, var(--foreground) 72%, white);
   --border: color-mix(in srgb, var(--foreground) 16%, transparent);
   --input: color-mix(in srgb, var(--foreground) 25%, transparent);
@@ -81,7 +81,7 @@
   --popover-foreground: var(--foreground);
   --secondary: var(--muted);
   --secondary-foreground: var(--foreground);
-  --accent: color-mix(in srgb, var(--primary) 15%, var(--background));
+  --accent: var(--muted);
   --accent-foreground: var(--foreground);
   --ring: var(--primary);
   --plyr-color-main: var(--primary);
@@ -100,10 +100,10 @@
 }
 
 :root:not(.light), .force-dark {
-  --background: #0f1a12;
-  --foreground: #e8e4d9;
-  --card: #1a2e1d;
-  --sidebar: #121e15;
+  --background: #0c0c0d;
+  --foreground: #f5f5f5;
+  --card: #19191b;
+  --sidebar: #121214;
   --primary: #7cb686;
   --primary-foreground: var(--background);
   --muted: color-mix(in srgb, var(--foreground) 7%, var(--background));
@@ -118,10 +118,6 @@
   --primary: oklch(from var(--xenode-color) min(l, .48) min(c, .16) h);
 }
 :root:not(.light)[data-accent], [data-accent] .force-dark {
-  --background: color-mix(in srgb, var(--xenode-color) 12%, #050505);
-  --foreground: color-mix(in srgb, var(--xenode-color) 9%, white);
-  --card: color-mix(in srgb, var(--xenode-color) 19%, #0c0c0c);
-  --sidebar: color-mix(in srgb, var(--xenode-color) 14%, #080808);
   --primary: oklch(from var(--xenode-color) max(l, .76) min(c, .14) h);
 }
 
@@ -136,9 +132,7 @@
 
 @layer components {
   .theme-gradient-background {
-    background:
-      radial-gradient(circle at 18% -10%, color-mix(in srgb, var(--primary) 12%, transparent), transparent 42%),
-      linear-gradient(268deg, var(--background), var(--card));
+    background: linear-gradient(268deg, var(--background), var(--card));
   }
 
   .xenode-appearance-trigger {
@@ -148,7 +142,7 @@
     height: 36px;
     border-radius: 50%;
     border: 1px solid var(--input);
-    color: var(--foreground);
+    color: var(--primary);
     cursor: pointer;
   }
   .xenode-appearance-trigger:hover, .xenode-appearance-trigger[data-state="open"] {
@@ -192,6 +186,7 @@
     background: var(--card);
     box-shadow: 0 1px 5px #0002;
   }
+  .xenode-modes button[aria-pressed=true] svg { color: var(--primary); }
   .xenode-modes button:hover { color: var(--primary); }
   .xenode-colors { margin-block: 18px 4px; }
   .xenode-swatches, .xenode-color-label {

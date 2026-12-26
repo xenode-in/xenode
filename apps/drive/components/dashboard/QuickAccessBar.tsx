@@ -27,7 +27,7 @@ export function QuickAccessBar() {
               href={item.href}
               className="flex flex-col items-center gap-2 group"
             >
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-border flex items-center justify-center transition-all duration-200 group-hover:bg-primary/20 group-hover:scale-105">
+              <div className="w-14 h-14 rounded-2xl bg-card border border-border flex items-center justify-center transition-all duration-200 group-hover:bg-accent group-hover:scale-105">
                 <Icon className="w-6 h-6 text-primary" />
               </div>
               <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
