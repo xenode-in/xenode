@@ -16,9 +16,8 @@ function products() {
   return [
     {
       name: product.name,
-      href: "/freefall",
-      description:
-        "Control your Windows PC with your voice, from opening apps to editing notes.",
+      href: product.path,
+      description: product.summary,
       art: (
         <div className={s.voice}>
           <Image

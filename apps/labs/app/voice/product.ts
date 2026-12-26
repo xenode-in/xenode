@@ -1,5 +1,8 @@
 export const product = {
   name: "Freefall",
+  path: "/freefall",
+  summary:
+    "Control your Windows PC with your voice, from opening apps to editing notes.",
   platform: "Windows",
   price: null as string | null,
   description:

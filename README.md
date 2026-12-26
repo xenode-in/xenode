@@ -22,7 +22,7 @@ realtime tickets.
 
 ## Appearance
 
-Accounts, Drive and Photos use the same appearance controls from
+Accounts, Drive, Photos and Labs use the same appearance controls from
 `@xenode/ui`. The default is Dark with Xenode Green. Open the palette to
 choose Dark, Light or System and a preset or custom color. Changing the mode
 keeps the color. Page, card and sidebar surfaces stay neutral. Icons and primary

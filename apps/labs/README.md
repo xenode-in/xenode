@@ -4,6 +4,10 @@ The public homepage at `https://labs.xenode.in` is a separate Next.js workspace.
 It has no login, cookies for authentication, database, or storage credentials.
 Keep Labs outside the product, OAuth, realtime, and key handoff allowlists.
 
+## Appearance
+
+Labs uses the shared Xenode appearance menu, fonts and UI tokens. Dark mode and Xenode Green are the defaults. Product illustrations retain their own palettes.
+
 ## Product pages
 
 The portfolio at / lists products in [app/page.tsx](app/page.tsx). Add a route per custom page or use a configured app origin. The voice assistant opens at /freefall. Change its name, price and demo scripts in

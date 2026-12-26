@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { getServerProductOrigin, validateWebOrigin } from "@xenode/config";
+import { ThemeMenu } from "@xenode/ui/components/appearance";
 import styles from "./shell.module.css";
 
 export function pageMetadata(title: string, description: string, path: string) {
@@ -20,19 +21,22 @@ export function Header({ children }: { children?: React.ReactNode }) {
   return (
     <header id="top" className={styles.header}>
       <Link className={styles.brand} href="/">
-        Xenode <em>Labs</em>
+        Xenode Labs
       </Link>
       {children}
-      {children ? (
-        <Link className={styles.visit} href="/">
-          <ArrowLeft size={16} />
-          All products
-        </Link>
-      ) : (
-        <a className={styles.visit} href={getServerProductOrigin("drive")}>
-          Visit Xenode <ArrowUpRight size={16} />
-        </a>
-      )}
+      <div className={styles.tools}>
+        <ThemeMenu />
+        {children ? (
+          <Link className={styles.visit} href="/">
+            <ArrowLeft size={16} />
+            All products
+          </Link>
+        ) : (
+          <a className={styles.visit} href={getServerProductOrigin("drive")}>
+            Visit Xenode <ArrowUpRight size={16} />
+          </a>
+        )}
+      </div>
     </header>
   );
 }

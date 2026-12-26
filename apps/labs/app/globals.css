@@ -1,34 +1,24 @@
-* {
-  box-sizing: border-box;
+@import "tailwindcss";
+@import "../../../packages/ui/src/styles/tokens.css";
+
+@source "../../../packages/ui/src/components/ui/popover.tsx";
+
+:root {
+  color-scheme: dark;
+  --labs-width: min(88%, 1360px);
 }
-body,
-h1,
-h2,
-h3,
-p {
-  margin: 0;
+:root.light {
+  color-scheme: light;
 }
 body {
-  color: #19181c;
-  background: #fcfbf9;
-  -webkit-font-smoothing: antialiased;
-}
-a {
-  color: inherit;
-  text-decoration: none;
+  line-height: normal;
 }
 button {
   cursor: pointer;
-  color: inherit;
-  background: none;
-  font: inherit;
-  padding: 0;
-  border: 0;
 }
 h1,
 h2,
 h3 {
-  font-weight: 400;
   text-wrap: balance;
 }
 a,
@@ -36,8 +26,12 @@ button {
   touch-action: manipulation;
 }
 :focus-visible {
-  outline: 3px solid #8850ec;
+  outline: 2px solid var(--ring);
   outline-offset: 5px;
+}
+::selection {
+  color: var(--primary-foreground);
+  background: var(--primary);
 }
 @media (prefers-reduced-motion: no-preference) {
   html {

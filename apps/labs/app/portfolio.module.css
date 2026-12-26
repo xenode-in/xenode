@@ -1,9 +1,9 @@
 .home {
-  width: min(88%, 1360px);
+  width: var(--labs-width);
   margin: auto;
   padding: clamp(44px, 5vw, 90px) 0 100px;
   min-height: calc(100svh - 170px);
-  border-top: 1px solid #dedbd8;
+  border-top: 1px solid var(--border);
 }
 .home h1 {
   font-size: clamp(50px, 7.2vw, 114px);
@@ -12,7 +12,8 @@
   margin: 0 0 clamp(40px, 4vw, 72px);
 }
 .home em {
-  font-family: Georgia, serif;
+  font-family: var(--font-brand), Georgia, serif;
+  font-size: 0.86em;
   font-weight: 400;
   letter-spacing: -0.06em;
 }
@@ -49,19 +50,28 @@
   overflow-wrap: anywhere;
 }
 .card svg {
+  color: var(--primary);
   flex: none;
 }
 .card p {
   max-width: 35ch;
   line-height: 1.48;
-  color: #605e64;
+  color: var(--muted-foreground);
   font-size: clamp(16px, 1.23vw, 20px);
   letter-spacing: -0.014em;
 }
 .voice {
   background:
-    radial-gradient(ellipse at 30% 28%, #fff6ec, transparent 70%),
-    linear-gradient(135deg, #ffdfd6, #f3e2fd);
+    radial-gradient(
+      ellipse at 30% 28%,
+      light-dark(#fff6ec, #482c20),
+      transparent 70%
+    ),
+    linear-gradient(
+      135deg,
+      light-dark(#ffdfd6, #281820),
+      light-dark(#f3e2fd, #261d3d)
+    );
   grid-template-rows: 100%;
 }
 .voice img {
@@ -69,7 +79,11 @@
   height: auto;
 }
 .drive {
-  background: linear-gradient(145deg, #e3f6ee, #c9ebe0);
+  background: linear-gradient(
+    145deg,
+    light-dark(#e3f6ee, #183933),
+    light-dark(#c9ebe0, #0c2220)
+  );
 }
 .drive div {
   width: 52%;
@@ -113,7 +127,11 @@
   box-shadow: inset 0 0 9px #d5fffba6;
 }
 .photos {
-  background: linear-gradient(135deg, #ebeaff, #d7e8ff);
+  background: linear-gradient(
+    135deg,
+    light-dark(#ebeaff, #252043),
+    light-dark(#d7e8ff, #162543)
+  );
 }
 .photos div {
   width: 57%;

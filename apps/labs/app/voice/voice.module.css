@@ -1,5 +1,5 @@
 .page {
-  width: min(88%, 1360px);
+  width: var(--labs-width);
   margin: auto;
 }
 .hero {
@@ -26,12 +26,12 @@
 .platform {
   gap: 10px;
   font-size: 15px;
-  color: #49474f;
+  color: var(--muted-foreground);
 }
 .platform span {
   height: 16px;
   width: 16px;
-  background: #222;
+  background: var(--primary);
   mask:
     linear-gradient(to right, black 46%, transparent 46% 54%, black 54%),
     linear-gradient(black 46%, transparent 46% 54%, black 54%);
@@ -48,7 +48,7 @@
 }
 .copy p {
   font-size: clamp(19px, 1.65vw, 26px);
-  color: #5c5961;
+  color: var(--muted-foreground);
   letter-spacing: -0.025em;
   line-height: 1.46;
   max-width: 20em;
@@ -61,7 +61,7 @@
 .transcript button {
   gap: 10px;
   justify-content: center;
-  border: 1px solid #cccac8;
+  border: 1px solid var(--input);
   border-radius: 40px;
   padding: 16px 24px;
   font-size: 16px;
@@ -69,8 +69,8 @@
 }
 .actions a:first-child,
 .transcript button {
-  background: #1b191e;
-  color: white;
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-color: transparent;
 }
 .actions a:hover,
@@ -139,7 +139,7 @@
   }
 }
 .section {
-  border-top: 1px solid #dedbd8;
+  border-top: 1px solid var(--border);
   padding: 60px 0 82px;
 }
 .section h2 {
@@ -162,17 +162,26 @@
   font-size: 15px;
 }
 .switcher button:hover {
-  background: #eceaed;
+  background: var(--accent);
 }
 .switcher button[aria-pressed="true"] {
-  background: #201e23;
-  color: white;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 .stage {
   margin-top: 36px;
   background:
-    radial-gradient(ellipse at 80% 110%, #bcadff, transparent 57%),
-    radial-gradient(ellipse at 8% 5%, #ffdebf, transparent 66%), #ffdce7;
+    radial-gradient(
+      ellipse at 80% 110%,
+      light-dark(#bcadff, #382d5e),
+      transparent 57%
+    ),
+    radial-gradient(
+      ellipse at 8% 5%,
+      light-dark(#ffdebf, #4e3025),
+      transparent 66%
+    ),
+    light-dark(#ffdce7, #291e2b);
   border-radius: 28px;
   padding: 7%;
   display: grid;
@@ -199,7 +208,7 @@
   padding: 13px 22px;
 }
 .window {
-  background: #fffdfdf0;
+  background: var(--card);
   border-radius: 16px;
   box-shadow: 0 20px 48px #48235224;
   min-height: 292px;
@@ -212,16 +221,16 @@
   font-size: 18px;
 }
 .window header span {
-  color: #78747c;
+  color: var(--muted-foreground);
   font-size: 14px;
 }
 .window div,
 .window p {
   padding: 19px 5px;
-  border-top: 1px solid #e3dfe4;
+  border-top: 1px solid var(--border);
 }
 .window .mark {
-  outline: 3px solid #f25229;
+  outline: 3px solid var(--primary);
   border-radius: 50%;
 }
 .features,
@@ -232,7 +241,7 @@
   grid-template-columns: repeat(3, 1fr);
 }
 .features svg {
-  color: #d64d33;
+  color: var(--primary);
   margin-bottom: 20px;
 }
 .features h3,
@@ -245,7 +254,7 @@
 .price p {
   font-size: 18px;
   line-height: 1.55;
-  color: #605e64;
+  color: var(--muted-foreground);
 }
 .price {
   grid-template-columns: 1fr 1fr;
@@ -318,5 +327,16 @@
   .actions a {
     gap: 6px;
     padding: 14px 12px;
+  }
+}
+
+.result svg,
+.transcript small svg {
+  color: var(--primary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .actions a:hover,
+  .transcript button:hover {
+    transform: none;
   }
 }

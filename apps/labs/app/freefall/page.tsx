@@ -5,7 +5,7 @@ import { Header, pageMetadata } from "../Shell";
 export const metadata = pageMetadata(
   product.name + " — Xenode Labs",
   product.description,
-  "/freefall",
+  product.path,
 );
 
 export default function FreefallPage() {

@@ -1,6 +1,6 @@
 .header,
 .footer {
-  width: min(88%, 1360px);
+  width: var(--labs-width);
   margin: auto;
   display: flex;
   align-items: center;
@@ -12,65 +12,103 @@
   position: relative;
 }
 .brand {
-  font-size: 27px;
-  letter-spacing: -1.45px;
-}
-.brand em {
-  font-family: Georgia, serif;
-  letter-spacing: -1px;
+  font:
+    italic 26px var(--font-brand),
+    serif;
+  letter-spacing: -0.06em;
+  white-space: nowrap;
 }
 .header nav {
   display: flex;
-  gap: 36px;
+  gap: 32px;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+  color: var(--muted-foreground);
 }
 .header nav a:hover,
 .footer a:hover {
+  color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 6px;
+  text-decoration-color: var(--primary);
 }
+.tools,
 .visit {
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+.tools :global(.xenode-appearance-trigger) {
+  width: 40px;
+  height: 40px;
+}
+.visit {
+  height: 40px;
   gap: 8px;
-  border: 1px solid #cccac8;
+  border: 1px solid var(--input);
   border-radius: 30px;
-  padding: 11px 19px;
+  padding: 0 18px;
   font-size: 14px;
 }
+.visit svg {
+  color: var(--primary);
+}
 .visit:hover {
-  background: #eeecea;
+  background: var(--accent);
+  border-color: var(--muted-foreground);
 }
 .footer {
-  border-top: 1px solid #dedbd8;
+  border-top: 1px solid var(--border);
   padding: 28px 0;
-  color: #595760;
+  color: var(--muted-foreground);
 }
-@media (max-width: 800px) {
+@media (max-width: 960px) {
   .header {
-    height: 112px;
+    height: 82px;
+  }
+  .header:has(nav) {
+    height: 122px;
     align-items: flex-start;
     padding-top: 20px;
   }
   .header nav {
-    bottom: 5px;
+    bottom: 6px;
     width: 100%;
     justify-content: space-between;
     gap: 0;
     font-size: 14px;
   }
   .brand {
-    font-size: 24px;
+    font-size: 22px;
+    line-height: 40px;
+  }
+  .tools {
+    gap: 8px;
   }
   .visit {
-    padding: 8px 13px;
+    padding: 0 12px;
     font-size: 13px;
   }
 }
-@media (max-width: 800px) {
-  .header:not(:has(nav)) {
-    height: 78px;
+@media (max-width: 410px) {
+  .brand {
+    font-size: 19px;
+  }
+  .tools :global(.xenode-appearance-trigger),
+  .visit {
+    height: 36px;
+  }
+  .tools :global(.xenode-appearance-trigger) {
+    width: 36px;
+  }
+  .visit {
+    padding: 0 10px;
+    gap: 4px;
+  }
+}
+@media (max-width: 355px) {
+  .visit svg {
+    display: none;
   }
 }
