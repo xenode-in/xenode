@@ -2,7 +2,7 @@
 :global(body):has(.page) {
   --background: light-dark(#fffaf7, #100d14);
   --foreground: light-dark(#191919, #fff);
-  --muted-foreground: light-dark(#525252, #fff);
+  --muted-foreground: light-dark(#525252, #d4d4d4);
   --card: light-dark(#fff, #211b27);
   --muted: light-dark(#f7ece9, #2b222f);
   --accent: var(--muted);
