@@ -224,7 +224,8 @@ data-loss/orphaning hazard.
   `isRazorpaySDKError`.
 - Razorpay subscriptions are authoritative; one-time order events are ignored.
   Freefall is separate: events whose notes say `product: "freefall"` go to
-  `lib/freefall/billing.ts`, give credits and never touch Usage (docs/FREEFALL.md).
+  `lib/freefall/billing.ts`, give credits and never touch Usage. Freefall is the internal
+  name of Xenode Ease; users only ever read "Xenode Ease" (docs/FREEFALL.md).
   Yearly-to-monthly changes are deferred to period end.
 - Refunds flow through SupportTicket + RefundRequest and refund the underlying
   payment before subscription cancellation.

@@ -6,10 +6,14 @@ import {
   FreefallDevice,
   FreefallGrant,
   FreefallLink,
+  FreefallLog,
   FreefallPromoCode,
+  FreefallSettings,
   FreefallUsage,
   FreefallUsageReport,
+  type FreefallAccountRecord,
   type FreefallGrantSource,
+  type FreefallSettingsRecord,
 } from "../models/freefall";
 
 const MINUTE = 60_000;
@@ -18,13 +22,24 @@ const LINK_MINUTES = 15;
 /** No letters or digits that are mixed up when somebody reads them out. */
 const LINK_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** Free credits to begin with: once for each account, and once for each PC. */
-export const FREEFALL_TRIAL = { credits: 250, days: 14 } as const;
+/** What counts until somebody changes it in the admin panel. The trial is given once for each account, and once for each PC. */
+export const FREEFALL_DEFAULTS = {
+  trialCredits: 250,
+  trialDays: 14,
+  freeDaily: 100,
+  paidDaily: 0,
+  perMinute: 60,
+  devices: 5,
+  paused: false,
+} as const satisfies Omit<FreefallSettingsRecord, "_id">;
+
+/** Days for which a shared log is kept. */
+export const FREEFALL_LOG_DAYS = 30;
 
 /**
  * So many credits somebody may use after the last one is gone, until they get
  * new ones: enough to buy some by voice for a person who cannot use their hands.
- * The gateway stops them there (OVERDRAFT in its gate.py).
+ * The gateway stops them there.
  */
 export const FREEFALL_OVERDRAFT = 50;
 
@@ -63,6 +78,24 @@ function rounded(credits: number) {
 /** The day in India, where nearly all of the users are: "today" ends there at midnight. */
 export function freefallDay(now = new Date()) {
   return new Date(now.getTime() + 330 * MINUTE).toISOString().slice(0, 10);
+}
+
+// ---- what counts for everybody
+
+export type FreefallRules = Omit<FreefallSettingsRecord, "_id">;
+
+export async function readFreefallSettings(): Promise<FreefallRules> {
+  await connectDatabase();
+  const saved = await FreefallSettings.findById("settings").lean();
+  const { _id, ...rules } = { ...FREEFALL_DEFAULTS, _id: "settings", ...saved };
+  void _id;
+  return rules;
+}
+
+export async function writeFreefallSettings(change: Partial<FreefallRules>) {
+  const rules = { ...(await readFreefallSettings()), ...change };
+  await FreefallSettings.updateOne({ _id: "settings" }, { $set: rules }, { upsert: true });
+  return rules;
 }
 
 // ---- a PC and its account
@@ -104,7 +137,16 @@ export async function approveFreefallLink(
 ) {
   await connectWithIndexes();
   const link = await findFreefallLink(code, now);
-  if (!link) throw new FreefallError("link_expired", "This code has expired. Start again in Freefall.", 404);
+  if (!link) throw new FreefallError("link_expired", "This code has expired. Start again in Xenode Ease.", 404);
+  const rules = await readFreefallSettings();
+  const others = await FreefallDevice.countDocuments({ accountId, keyHash: { $ne: link.keyHash } });
+  if (others >= rules.devices) {
+    throw new FreefallError(
+      "too_many_pcs",
+      `Your account has ${others} PCs already. Disconnect one of them first, in the settings of Xenode Ease there.`,
+      409,
+    );
+  }
   await FreefallDevice.findOneAndUpdate(
     { keyHash: link.keyHash },
     { $set: { accountId, name: link.name, lastSeenAt: now } },
@@ -113,13 +155,13 @@ export async function approveFreefallLink(
   await FreefallAccount.updateOne({ accountId }, { $setOnInsert: { accountId } }, { upsert: true });
   await FreefallLink.deleteOne({ _id: link._id });
   // An address that nobody has confirmed could be made up again and again.
-  if (trial && !(await FreefallGrant.exists({ accountId, source: "trial" }))) {
+  if (trial && rules.trialCredits > 0 && !(await FreefallGrant.exists({ accountId, source: "trial" }))) {
     await grantFreefallCredits({
       accountId,
       source: "trial",
       ref: `pc:${link.pcHash}`,
-      credits: FREEFALL_TRIAL.credits,
-      expiresAt: new Date(now.getTime() + FREEFALL_TRIAL.days * DAY),
+      credits: rules.trialCredits,
+      expiresAt: new Date(now.getTime() + rules.trialDays * DAY),
       note: "Free credits to begin with",
     });
   }
@@ -257,6 +299,116 @@ export async function spendFreefallCredits(
   }
   const balance = await readFreefallBalance(accountId, now);
   return { left: balance.left, unlimited: balance.unlimited };
+}
+
+// ---- who may use it right now
+
+/** Why the gateway says no. "" when it does not. */
+export type FreefallRefusal = "" | "paused" | "blocked" | "credits" | "daily";
+
+const PAYING = ["authenticated", "active", "pending"];
+
+function dailyLimitOf(account: Pick<FreefallAccountRecord, "dailyLimit" | "status" | "unlimited"> | null, rules: FreefallRules) {
+  if (account?.unlimited) return 0;
+  if (typeof account?.dailyLimit === "number") return account.dailyLimit;
+  return PAYING.includes(account?.status ?? "") ? rules.paidDaily : rules.freeDaily;
+}
+
+/** Everything the gateway has to know before it passes something on. `room`: credits that may still be used now. */
+export async function readFreefallAccess(accountId: string, now = new Date()) {
+  const [balance, rules, today] = await Promise.all([
+    readFreefallBalance(accountId, now),
+    readFreefallSettings(),
+    FreefallUsage.findById(`${accountId}:${freefallDay(now)}`).lean(),
+  ]);
+  const { account, left, unlimited } = balance;
+  const dailyLimit = dailyLimitOf(account, rules);
+  const forgiven = account?.forgiven?.day === freefallDay(now) ? account.forgiven.credits : 0;
+  const usedToday = rounded(Math.max(0, (today?.credits ?? 0) - forgiven));
+  const byDay = dailyLimit ? dailyLimit - usedToday : Number.POSITIVE_INFINITY;
+  const byCredits = unlimited ? Number.POSITIVE_INFINITY : left + FREEFALL_OVERDRAFT;
+  const refusal: FreefallRefusal = rules.paused
+    ? "paused"
+    : account?.blocked
+      ? "blocked"
+      : byCredits <= 0
+        ? "credits"
+        : byDay <= 0
+          ? "daily"
+          : "";
+  const room = Math.min(byDay, byCredits);
+  return {
+    refusal, left, unlimited, dailyLimit, usedToday, perMinute: rules.perMinute,
+    /** null: as much as they like. */
+    room: Number.isFinite(room) ? rounded(room) : null,
+    /** What ends first: the credits, or the limit for this day. */
+    ends: byDay < byCredits ? ("daily" as const) : ("credits" as const),
+    balance,
+  };
+}
+
+/** Seconds until midnight in India, when a new day begins. */
+export function freefallDayEnds(now = new Date()) {
+  const local = now.getTime() + 330 * MINUTE;
+  return Math.ceil((DAY - (local % DAY)) / 1000);
+}
+
+/** Today's use does not count toward the daily limit any more. It stays in the statistics. */
+export async function forgiveFreefallDay(accountId: string, now = new Date()) {
+  const day = freefallDay(now);
+  const credits = (await FreefallUsage.findById(`${accountId}:${day}`).lean())?.credits ?? 0;
+  await FreefallAccount.updateOne({ accountId }, { $set: { forgiven: { day, credits } } });
+}
+
+/** More days, and more credits if wanted, for the free start. Somebody who never had one gets it now. */
+export async function extendFreefallTrial(
+  { accountId, days, credits, ref, note }: { accountId: string; days: number; credits: number; ref: string; note: string },
+  now = new Date(),
+) {
+  await connectWithIndexes();
+  const before = await FreefallGrant.findOne({ accountId, source: "trial" }).sort({ createdAt: -1 }).lean();
+  if (!before) {
+    const amount = credits || (await readFreefallSettings()).trialCredits;
+    const expiresAt = new Date(now.getTime() + days * DAY);
+    await grantFreefallCredits({ accountId, source: "trial", ref, credits: amount, expiresAt, note });
+    return { expiresAt };
+  }
+  const from = Math.max(now.getTime(), before.expiresAt?.getTime() ?? 0);
+  const expiresAt = new Date(from + days * DAY);
+  await FreefallGrant.updateOne({ _id: before._id }, { $set: { expiresAt }, $inc: { credits, left: credits } });
+  return { expiresAt };
+}
+
+// ---- the log of the app, when its user shares it
+
+export interface FreefallLogLine {
+  at: Date;
+  kind: string;
+  text: string;
+}
+
+export async function keepFreefallLogs(
+  { accountId, device, version, lines }: { accountId: string; device: string; version: string; lines: FreefallLogLine[] },
+  now = new Date(),
+) {
+  await connectDatabase();
+  await FreefallAccount.updateOne({ accountId, logsSince: null }, { $set: { logsSince: now } });
+  const expiresAt = new Date(now.getTime() + FREEFALL_LOG_DAYS * DAY);
+  await FreefallLog.insertMany(lines.map((line) => ({ ...line, accountId, device, version, expiresAt })));
+  return { kept: lines.length };
+}
+
+/** The user does not share it any more: what is here goes as well. */
+export async function dropFreefallLogs(accountId: string) {
+  await connectDatabase();
+  await FreefallAccount.updateOne({ accountId }, { $set: { logsSince: null } });
+  const { deletedCount } = await FreefallLog.deleteMany({ accountId });
+  return { deleted: deletedCount };
+}
+
+export async function readFreefallLogs(accountId: string, before?: Date) {
+  await connectDatabase();
+  return FreefallLog.find({ accountId, ...(before ? { at: { $lt: before } } : {}) }).sort({ at: -1, _id: -1 }).limit(200).lean();
 }
 
 /** Sums of this calendar month and of today. */

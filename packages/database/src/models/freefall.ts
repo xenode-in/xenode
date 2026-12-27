@@ -2,7 +2,7 @@ import { Schema, type Types } from "mongoose";
 import { getModel } from "../model";
 
 /**
- * Freefall, the voice assistant for Windows. Its users pay with credits: speech
+ * Freefall, the voice assistant for Windows, which is sold as Xenode Ease. Its users pay with credits: speech
  * recognition and AI requests cost what they cost, and one credit is worth ten
  * paise of that. Nothing here is about files, Spaces or keys.
  */
@@ -17,6 +17,14 @@ export interface FreefallAccountRecord {
   unlimited: boolean;
   /** Credits used after the last one was gone. The next credits pay them back. */
   debt: number;
+  /** The gateway refuses everything of this account. */
+  blocked: boolean;
+  /** Credits for one day. null: what the settings say for its kind. 0: no limit. */
+  dailyLimit?: number | null;
+  /** Somebody at our side has given this day anew: so much of its use does not count toward the limit. */
+  forgiven?: { day: string; credits: number } | null;
+  /** Since when the user shares the log of the app. null: they do not. */
+  logsSince?: Date | null;
   /** The subscription that credits are renewed from. */
   subscriptionId?: string | null;
   planSlug?: string | null;
@@ -35,6 +43,13 @@ const accountSchema = new Schema<FreefallAccountRecord>(
     accountId: { type: String, required: true, unique: true },
     unlimited: { type: Boolean, required: true, default: false },
     debt: { type: Number, required: true, default: 0, min: 0 },
+    blocked: { type: Boolean, required: true, default: false },
+    dailyLimit: { type: Number, default: null, min: 0 },
+    forgiven: {
+      type: new Schema({ day: { type: String, required: true }, credits: { type: Number, required: true } }, { _id: false }),
+      default: null,
+    },
+    logsSince: { type: Date, default: null },
     subscriptionId: { type: String, default: null },
     planSlug: { type: String, default: null },
     status: { type: String, default: null },
@@ -201,6 +216,66 @@ const promoCodeSchema = new Schema<FreefallPromoCodeRecord>(
   { timestamps: true, collection: "freefallPromoCodes" },
 );
 
+/** What counts for everybody. There is one record; without it the defaults count. */
+export interface FreefallSettingsRecord {
+  _id: "settings";
+  /** Free credits to begin with, and days until they end. 0 credits: no trial. */
+  trialCredits: number;
+  trialDays: number;
+  /** Credits for one day without and with a paid plan. 0: no limit. */
+  freeDaily: number;
+  paidDaily: number;
+  /** Questions to the AI in one minute, for each account. */
+  perMinute: number;
+  /** PCs that one account can connect. */
+  devices: number;
+  /** Nobody can use the plan right now. */
+  paused: boolean;
+}
+
+const settingsSchema = new Schema<FreefallSettingsRecord>(
+  {
+    _id: { type: String, required: true },
+    trialCredits: { type: Number, required: true, min: 0 },
+    trialDays: { type: Number, required: true, min: 1 },
+    freeDaily: { type: Number, required: true, min: 0 },
+    paidDaily: { type: Number, required: true, min: 0 },
+    perMinute: { type: Number, required: true, min: 1 },
+    devices: { type: Number, required: true, min: 1 },
+    paused: { type: Boolean, required: true },
+  },
+  { collection: "freefallSettings", versionKey: false },
+);
+
+/** One line of the log of an app whose user has agreed to share it. It goes away by itself. */
+export interface FreefallLogRecord {
+  _id: Types.ObjectId;
+  accountId: string;
+  device: string;
+  version: string;
+  at: Date;
+  kind: string;
+  text: string;
+  expiresAt: Date;
+}
+
+const logSchema = new Schema<FreefallLogRecord>(
+  {
+    accountId: { type: String, required: true },
+    device: { type: String, required: true, maxlength: 60 },
+    version: { type: String, default: "", maxlength: 40 },
+    at: { type: Date, required: true },
+    kind: { type: String, required: true, maxlength: 12 },
+    text: { type: String, default: "", maxlength: 2000 },
+    expiresAt: { type: Date, required: true },
+  },
+  { collection: "freefallLogs", versionKey: false },
+);
+logSchema.index({ accountId: 1, at: -1 });
+logSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const FreefallSettings = getModel<FreefallSettingsRecord>("FreefallSettings", settingsSchema);
+export const FreefallLog = getModel<FreefallLogRecord>("FreefallLog", logSchema);
 export const FreefallAccount = getModel<FreefallAccountRecord>("FreefallAccount", accountSchema);
 export const FreefallDevice = getModel<FreefallDeviceRecord>("FreefallDevice", deviceSchema);
 export const FreefallLink = getModel<FreefallLinkRecord>("FreefallLink", linkSchema);

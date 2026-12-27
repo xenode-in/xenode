@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  FREEFALL_OVERDRAFT, FREEFALL_TRIAL, FreefallAccount, FreefallDevice, FreefallGrant, FreefallPromoCode, FreefallUsageReport,
+  FREEFALL_DEFAULTS, FREEFALL_OVERDRAFT, FreefallAccount, FreefallDevice, FreefallGrant, FreefallPromoCode, FreefallUsageReport,
   approveFreefallLink, createFreefallLink, deleteAccount, freefallDay, grantFreefallCredits, readFreefallBalance, readFreefallUsage,
   redeemFreefallCode, spendFreefallCredits,
 } from "@xenode/database";
@@ -105,7 +105,7 @@ describe("connecting a PC", () => {
 
   it("gives free credits once for each account and each PC, and only to a confirmed address", async () => {
     const first = await customer({ trial: true, pc: "one PC" });
-    expect((await readFreefallBalance(first.accountId)).left).toBe(FREEFALL_TRIAL.credits);
+    expect((await readFreefallBalance(first.accountId)).left).toBe(FREEFALL_DEFAULTS.trialCredits);
     const again = await customer({ trial: true, pc: "one PC" });
     expect((await readFreefallBalance(again.accountId)).left).toBe(0);
     expect((await readFreefallBalance((await customer()).accountId)).left).toBe(0);
@@ -156,8 +156,8 @@ describe("credits", () => {
   it("counts for an unlimited account and takes nothing", async () => {
     const { accountId, key } = await customer();
     const change = (body: unknown) => changeAccount(ask(body, undefined, "PATCH"), { params: Promise.resolve({ accountId }) });
-    expect((await change({ credits: 40 })).status).toBe(200);
-    expect((await change({ unlimited: true })).status).toBe(200);
+    expect((await change({ action: "credits", credits: 40 })).status).toBe(200);
+    expect((await change({ action: "unlimited", on: true })).status).toBe(200);
     await spendFreefallCredits({ accountId, ref: `u${accountId}`, credits: 30, aiRequests: 1 });
     expect(await (await readAccount(ask(undefined, key, "GET"))).json()).toMatchObject({ unlimited: true, left: 40, usage: { month: { credits: 30 } } });
   });
@@ -168,7 +168,7 @@ describe("credits", () => {
     for (const wrong of [undefined, key, "wrong"]) expect((await usage(ask(report, wrong))).status).toBe(401);
     expect((await usage(ask(report, GATEWAY))).status).toBe(200);
     expect((await usage(ask({ ...report, ref: "report-2", credits: -5 }, GATEWAY))).status).toBe(400);
-    expect(await (await check(ask({ keyHash: hash(key) }, GATEWAY))).json()).toEqual({ accountId, left: -1, unlimited: false });
+    expect(await (await check(ask({ keyHash: hash(key) }, GATEWAY))).json()).toEqual({ accountId, left: -1, unlimited: false, refusal: "", room: 49, ends: "credits" });
     expect((await check(ask({ keyHash: hash("nobody") }, GATEWAY))).status).toBe(404);
     vi.stubEnv("FREEFALL_GATEWAY_SECRET", "");
     expect((await usage(ask(report, ""))).status).toBe(401);

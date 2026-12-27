@@ -1,7 +1,7 @@
 import {
   FreefallAccount,
   grantFreefallCredits,
-  readFreefallBalance,
+  readFreefallAccess,
   readFreefallUsage,
 } from "@xenode/database";
 import { BillingError } from "@/lib/billing/http";
@@ -25,11 +25,12 @@ function masked(email: string) {
 /** Everything that Freefall shows about an account. */
 export async function freefallOverview(accountId: string) {
   await dbConnect();
-  const [balance, usage, user] = await Promise.all([
-    readFreefallBalance(accountId),
+  const [access, usage, user] = await Promise.all([
+    readFreefallAccess(accountId),
     readFreefallUsage(accountId),
     User.findById(accountId).select("name email").lean<{ name?: string; email?: string } | null>(),
   ]);
+  const { balance } = access;
   const plan = freefallPlan(balance.account?.planSlug);
   return {
     name: user?.name ?? "",
@@ -48,6 +49,10 @@ export async function freefallOverview(accountId: string) {
       ends: balance.account.cancelAtEnd,
     },
     usage,
+    /** Credits for one day, 0 without a limit, and what counts toward it. */
+    day: { limit: access.dailyLimit, used: access.usedToday },
+    /** Why nothing works right now: "", "paused", "blocked", "credits" or "daily". */
+    refusal: access.refusal,
     plans: FREEFALL_PLANS.filter((one) => process.env[one.env]).map(({ slug, name, pricePaise, credits }) => ({ slug, name, pricePaise, credits })),
     packs: process.env.RAZORPAY_KEY_ID ? FREEFALL_PACKS : [],
   };
@@ -91,7 +96,7 @@ export async function buyFreefallPack(accountId: string, slug: string) {
   const link = await getRazorpayClient().paymentLink.create({
     amount: pack.pricePaise,
     currency: "INR",
-    description: `Freefall: ${pack.name}`,
+    description: `Xenode Ease: ${pack.name}`,
     expire_by: Math.floor(Date.now() / 1000) + 60 * 60,
     notes: { product: "freefall", accountId, pack: slug },
   } as never);
@@ -99,7 +104,7 @@ export async function buyFreefallPack(accountId: string, slug: string) {
 }
 
 /** The plan runs until the end of the month that is paid, and is not renewed. */
-export async function cancelFreefallPlan(accountId: string) {
+export async function cancelFreefallPlan(accountId: string, by: { actorType: "user" | "admin"; actorId: string } = { actorType: "user", actorId: accountId }) {
   await dbConnect();
   const account = await FreefallAccount.findOne({ accountId }).lean();
   if (!account?.subscriptionId || !RUNNING.includes(account.status ?? "")) {
@@ -109,7 +114,7 @@ export async function cancelFreefallPlan(accountId: string) {
     await getRazorpayClient().subscriptions.cancel(account.subscriptionId, true);
     await FreefallAccount.updateOne({ accountId }, { $set: { cancelAtEnd: true } });
     await emitBillingEvent({
-      type: "freefall.plan.cancelled", userId: accountId, actorType: "user", actorId: accountId,
+      type: "freefall.plan.cancelled", userId: accountId, ...by,
       subjectType: "subscription", subjectId: account.subscriptionId, payload: { planSlug: account.planSlug },
     });
   }

@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { MongoMemoryReplSet } from "mongodb-memory-server";
 import { Types } from "mongoose";
 import {
-  FREEFALL_TRIAL, FreefallAccount, FreefallDevice, FreefallGrant, RateLimitWindow,
+  FREEFALL_DEFAULTS, FreefallAccount, FreefallDevice, FreefallGrant, RateLimitWindow,
   connectDatabase, createFreefallLink, disconnectDatabaseForTests, findFreefallDevice, getDatabase, readFreefallBalance,
 } from "@xenode/database";
 
@@ -51,7 +51,7 @@ describe("connecting Freefall", () => {
     const response = await connect(code.toLowerCase());
     expect([response.status, await response.json()]).toEqual([200, { name: "Asha's PC" }]);
     expect((await findFreefallDevice(hash("key of Asha's PC")))?.accountId).toBe(accountId);
-    expect((await readFreefallBalance(accountId)).left).toBe(FREEFALL_TRIAL.credits);
+    expect((await readFreefallBalance(accountId)).left).toBe(FREEFALL_DEFAULTS.trialCredits);
     expect((await connect(code)).status).toBe(404);
   });
 

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import Redis from "ioredis";
 import next from "next";
@@ -11,6 +12,7 @@ import {
   REALTIME_SOCKET_PATH,
   attachRealtimeServer,
 } from "./lib/realtime/socket-server.mjs";
+import { attachFreefallSpeech } from "./lib/freefall/speech-gateway.mjs";
 
 const dev = !process.argv.includes("--prod");
 const hostname = process.env.HOSTNAME || "0.0.0.0";
@@ -63,6 +65,9 @@ const ticketStore = {
   },
 };
 
+// Only this process and its own routes need to know it, so nobody has to set it.
+process.env.FREEFALL_GATEWAY_SECRET ||= randomBytes(32).toString("hex");
+
 const app = next({ dev, hostname, port });
 const handle = app.getRequestHandler();
 await app.prepare();
@@ -77,6 +82,13 @@ const realtime = attachRealtimeServer(httpServer, {
   store: ticketStore,
 });
 
+const speech = attachFreefallSpeech(httpServer, {
+  office: `http://127.0.0.1:${port}`,
+  secret: process.env.FREEFALL_GATEWAY_SECRET,
+  earKey: process.env.SARVAM_API_KEY?.trim(),
+  ...(process.env.FREEFALL_EAR_URL ? { ear: process.env.FREEFALL_EAR_URL } : {}),
+});
+
 const subscriber = new Redis(redisUrl, { maxRetriesPerRequest: null });
 // Without the event stream, revocations cannot reach sockets: drop them all.
 subscriber.on("error", (error) => {
@@ -87,7 +99,10 @@ subscriber.on("end", () => {
   console.warn("[realtime] Redis subscriber disconnected; closing sockets");
   realtime.io.disconnectSockets(true);
 });
-await subscriber.subscribe(REALTIME_CHANNEL);
+const subscribed = subscriber.subscribe(REALTIME_CHANNEL);
+// Production waits for Redis. While somebody develops, everything but realtime works without it.
+if (dev) subscribed.catch(() => {});
+else await subscribed;
 subscriber.on("message", async (channel, rawEvent) => {
   if (channel !== REALTIME_CHANNEL) return;
   try {
@@ -107,6 +122,7 @@ httpServer.listen(port, hostname, () => {
 
 async function shutdown(signal) {
   console.log(`[server] ${signal}; shutting down`);
+  await speech.close();
   await new Promise((resolve) => realtime.io.close(resolve));
   ticketRedis.disconnect();
   subscriber.disconnect();

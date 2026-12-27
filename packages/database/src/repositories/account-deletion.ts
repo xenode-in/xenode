@@ -53,7 +53,7 @@ export async function deleteAccount(input: {
     db.collection("albumsharelinks").deleteMany({ createdBy: input.accountId }),
     db.collection("notifications").deleteMany({ userId: input.accountId }),
     db.collection("apikeys").deleteMany({ userId: input.accountId }),
-    ...["freefallDevices", "freefallGrants", "freefallUsage", "freefallAccounts"].map((name) =>
+    ...["freefallDevices", "freefallGrants", "freefallUsage", "freefallLogs", "freefallAccounts"].map((name) =>
       db.collection(name).deleteMany({ accountId: input.accountId })),
   ]);
   await deleteAccountIdentity(input.accountId);

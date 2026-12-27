@@ -81,7 +81,7 @@ const navItems = [
   },
   {
     href: "/admin/dashboard/freefall",
-    label: "Freefall",
+    label: "Xenode Ease",
     icon: Mic,
     roles: ["super_admin"],
   },

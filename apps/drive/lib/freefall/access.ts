@@ -15,13 +15,15 @@ export const FREEFALL_RATE_LIMITS = {
   checkout: { bucket: "freefall:checkout", limit: 10, windowMs: 10 * MINUTE },
   /** Promo codes: nobody can try out many of them. */
   redeem: { bucket: "freefall:redeem", limit: 10, windowMs: 60 * MINUTE },
+  /** Shared logs: a few parcels a minute. */
+  logs: { bucket: "freefall:logs", limit: 60, windowMs: 10 * MINUTE },
 } as const satisfies Record<string, RateLimitRule>;
 
 export function fingerprint(key: string) {
   return createHash("sha256").update(key).digest("hex");
 }
 
-function bearer(request: Request) {
+export function bearer(request: Request) {
   const header = request.headers.get("authorization") ?? "";
   return header.startsWith("Bearer ") ? header.slice(7).trim() : "";
 }
@@ -34,7 +36,7 @@ export async function limited(rule: RateLimitRule, subject: string) {
   }
 }
 
-/** The account behind the key of an installed Freefall. */
+/** The account behind the key of an installed Xenode Ease. */
 export async function requireFreefallDevice(request: Request, rule: RateLimitRule = FREEFALL_RATE_LIMITS.account) {
   const key = bearer(request);
   await dbConnect();
@@ -44,7 +46,7 @@ export async function requireFreefallDevice(request: Request, rule: RateLimitRul
   return { ...device, keyHash: fingerprint(key) };
 }
 
-/** Our own gateway, which passes speech and AI requests on. Nobody else may report usage. */
+/** The speech part of our gateway, which runs beside Next.js in server.mjs. Nobody else may report usage. */
 export function requireFreefallGateway(request: Request) {
   const secret = process.env.FREEFALL_GATEWAY_SECRET ?? "";
   const given = Buffer.from(fingerprint(bearer(request)), "hex");
