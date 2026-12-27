@@ -38,6 +38,9 @@ export async function deleteAccount(input: {
       cancelAtPeriodEnd: { $ne: true },
     },
     { limit: 1 },
+  ) || await db.collection("freefallAccounts").countDocuments(
+    { accountId: input.accountId, status: { $in: CHARGEABLE_SUBSCRIPTIONS }, cancelAtEnd: { $ne: true } },
+    { limit: 1 },
   );
   if (chargeable) {
     throw new DriveUploadCommitError(409, "active_subscription", "Cancel your paid plan before deleting the account");
@@ -50,6 +53,8 @@ export async function deleteAccount(input: {
     db.collection("albumsharelinks").deleteMany({ createdBy: input.accountId }),
     db.collection("notifications").deleteMany({ userId: input.accountId }),
     db.collection("apikeys").deleteMany({ userId: input.accountId }),
+    ...["freefallDevices", "freefallGrants", "freefallUsage", "freefallAccounts"].map((name) =>
+      db.collection(name).deleteMany({ accountId: input.accountId })),
   ]);
   await deleteAccountIdentity(input.accountId);
 }

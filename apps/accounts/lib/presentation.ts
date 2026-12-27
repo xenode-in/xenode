@@ -60,3 +60,16 @@ export function resumeAuthorizationPath(search: URLSearchParams): string {
   // Without an authorization to resume, return to the Accounts page that asked.
   return query ? `/api/auth/oauth2/authorize?${query}` : sanitizeReturnTo(search.get("next"), "/");
 }
+
+/**
+ * Freefall, the voice assistant, stores no files: somebody who signs in only to
+ * connect it is not asked to set up a Vault first. Every other page still is.
+ * Returns the page to go to, or null.
+ */
+export function vaultFreePage(next: string): string | null {
+  const page = new URL(sanitizeReturnTo(next, "/"), "https://accounts.invalid");
+  if (page.pathname === "/auth/continue" || page.pathname === "/onboarding") {
+    return vaultFreePage(page.searchParams.get("next") ?? "/");
+  }
+  return page.pathname === "/freefall" ? `${page.pathname}${page.search}` : null;
+}

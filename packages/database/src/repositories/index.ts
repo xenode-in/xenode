@@ -21,6 +21,7 @@ export * from "./drive-sync";
 export * from "./drive-retirement";
 export * from "./account-deletion";
 export * from "./rate-limit";
+export * from "./freefall";
 
 export async function listExternalAccountsForUser(userId: string) {
   await connectDatabase();

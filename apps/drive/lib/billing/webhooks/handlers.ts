@@ -1,3 +1,4 @@
+import { handleFreefallEvent, isFreefallEvent } from "@/lib/freefall/billing";
 import mongoose from "mongoose";
 import dbConnect from "@/lib/mongodb";
 import Payment from "@/models/Payment";
@@ -62,7 +63,7 @@ export interface RazorpayWebhookEvent {
   event_id?: string;
   event?: string;
   payload?: Partial<
-    Record<"subscription" | "payment" | "refund" | "invoice" | "dispute", { entity?: RazorpayEntity }>
+    Record<"subscription" | "payment" | "payment_link" | "refund" | "invoice" | "dispute", { entity?: RazorpayEntity }>
   >;
 }
 
@@ -948,6 +949,8 @@ const REGISTRY: Record<string, Handler> = {
 export async function dispatchWebhookEvent(
   ctx: WebhookContext,
 ): Promise<HandlerResult> {
+  // Freefall sells credits, not storage: its payments never touch Usage or plans here.
+  if (isFreefallEvent(ctx.event)) return handleFreefallEvent(ctx);
   const handler = REGISTRY[ctx.eventType];
   if (!handler) {
     return { status: "ignored", message: `Unhandled event: ${ctx.eventType}` };
@@ -956,5 +959,5 @@ export async function dispatchWebhookEvent(
 }
 
 export function isKnownEventType(eventType: string): boolean {
-  return eventType in REGISTRY;
+  return eventType in REGISTRY || eventType === "payment_link.paid";
 }

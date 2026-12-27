@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { sanitizeReturnTo } from "@xenode/identity-core";
 import { getAccountOnboardingReadiness } from "@xenode/database";
+import { vaultFreePage } from "@/lib/presentation";
 import { requireAccountsPageSession } from "@/lib/session";
 import { OnboardingWizard } from "./OnboardingWizard";
 import { enabledStorageRegions } from "@xenode/config/storage";
@@ -23,6 +24,8 @@ export default async function OnboardingPage({
       `/verify-email?email=${encodeURIComponent(session.user.email)}&next=${encodeURIComponent(`/onboarding?next=${encodeURIComponent(next)}`)}`,
     );
   }
+  const vaultFree = vaultFreePage(next);
+  if (vaultFree) redirect(vaultFree);
   const readiness = await getAccountOnboardingReadiness(session.user.id);
   if (readiness.complete) redirect(next);
   if (readiness.profileOnboarded && readiness.hasVault) {

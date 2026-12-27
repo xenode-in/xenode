@@ -20,6 +20,7 @@ import {
   Megaphone,
   ScrollText,
   MessageSquare,
+  Mic,
   RefreshCcw,
   ShieldAlert,
 } from "lucide-react";
@@ -76,6 +77,12 @@ const navItems = [
     href: "/admin/dashboard/coupons",
     label: "Coupons",
     icon: Ticket,
+    roles: ["super_admin"],
+  },
+  {
+    href: "/admin/dashboard/freefall",
+    label: "Freefall",
+    icon: Mic,
     roles: ["super_admin"],
   },
   {

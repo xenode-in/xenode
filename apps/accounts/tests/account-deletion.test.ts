@@ -85,6 +85,17 @@ describe("self-service account deletion", () => {
     expect(await getDatabase().collection("auditEvents").countDocuments({ action: "account.deleted" })).toBe(1);
   });
 
+  it("takes the Freefall credits and PCs with it once the plan ends", async () => {
+    const db = getDatabase();
+    await db.collection("freefallAccounts").insertOne({ accountId, status: "active", cancelAtEnd: true });
+    await db.collection("freefallDevices").insertOne({ accountId, keyHash: "a" });
+    await db.collection("freefallGrants").insertOne({ accountId, source: "promo", ref: "x", left: 5 });
+    expect((await remove()).status).toBe(202);
+    for (const name of ["freefallAccounts", "freefallDevices", "freefallGrants"]) {
+      expect(await db.collection(name).countDocuments({ accountId })).toBe(0);
+    }
+  });
+
   it("needs a recent, fully authenticated sign-in from Accounts itself", async () => {
     mocks.session.mockResolvedValue(session(11 * 60_000));
     const stale = await remove();
@@ -109,6 +120,7 @@ describe("self-service account deletion", () => {
   it.each([
     ["member", { userId: accountId, organizationId: "org" }, "organization_membership"],
     ["subscriptions", { userId: accountId, status: "active" }, "active_subscription"],
+    ["freefallAccounts", { accountId, status: "active", cancelAtEnd: false }, "active_subscription"],
   ])("changes nothing while a %s record blocks it", async (collection, record, code) => {
     await getDatabase().collection(collection).insertOne({ ...record });
     const response = await remove();

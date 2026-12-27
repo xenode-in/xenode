@@ -5,6 +5,7 @@ import {
   connectedDateLabel,
   resumeAuthorizationPath,
   usagePercent,
+  vaultFreePage,
 } from "../lib/presentation";
 
 describe("Accounts presentation helpers", () => {
@@ -49,5 +50,15 @@ describe("Accounts presentation helpers", () => {
     expect(resumeAuthorizationPath(new URLSearchParams({ next: "//evil.test/x" }))).toBe("/");
     expect(resumeAuthorizationPath(new URLSearchParams({ next: "https://evil.test/" }))).toBe("/");
     expect(resumeAuthorizationPath(new URLSearchParams())).toBe("/");
+  });
+
+  it("asks for a Vault everywhere except where Freefall is connected", () => {
+    const connect = "/freefall?code=ABCD2345";
+    expect(vaultFreePage(connect)).toBe(connect);
+    expect(vaultFreePage(`/auth/continue?next=${encodeURIComponent(connect)}`)).toBe(connect);
+    expect(vaultFreePage(`/onboarding?next=${encodeURIComponent(`/auth/continue?next=${encodeURIComponent(connect)}`)}`)).toBe(connect);
+    for (const other of ["/", "/security", "/freefall/../security", "/freefallx", "//evil.test/freefall", "/auth/continue", "/organizations?next=/freefall"]) {
+      expect(vaultFreePage(other)).toBeNull();
+    }
   });
 });

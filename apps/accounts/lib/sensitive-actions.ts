@@ -28,6 +28,8 @@ export const ACCOUNTS_RATE_LIMITS = {
   keyHandoff: { bucket: "accounts:key-handoff", limit: 60, windowMs: 10 * MINUTE },
   /** Permanent account deletion. */
   accountDeletion: { bucket: "accounts:deletion", limit: 5, windowMs: 15 * MINUTE },
+  /** Connecting a PC with Freefall: the codes cannot be tried out. */
+  freefall: { bucket: "accounts:freefall", limit: 10, windowMs: 10 * MINUTE },
   /** Profile and onboarding updates. */
   profile: { bucket: "accounts:profile", limit: 30, windowMs: 10 * MINUTE },
 } as const satisfies Record<string, RateLimitRule>;

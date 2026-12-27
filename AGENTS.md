@@ -223,6 +223,8 @@ data-loss/orphaning hazard.
   keys. Razorpay SDK failures should be normalized with
   `isRazorpaySDKError`.
 - Razorpay subscriptions are authoritative; one-time order events are ignored.
+  Freefall is separate: events whose notes say `product: "freefall"` go to
+  `lib/freefall/billing.ts`, give credits and never touch Usage (docs/FREEFALL.md).
   Yearly-to-monthly changes are deferred to period end.
 - Refunds flow through SupportTicket + RefundRequest and refund the underlying
   payment before subscription cancellation.
