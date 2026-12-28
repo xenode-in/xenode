@@ -26,7 +26,7 @@ const LINK_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const FREEFALL_DEFAULTS = {
   trialCredits: 250,
   trialDays: 14,
-  perMinute: 60,
+  perMinute: 120,
   devices: 5,
   paused: false,
 } as const satisfies Omit<FreefallSettingsRecord, "_id">;
