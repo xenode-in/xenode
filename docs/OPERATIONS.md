@@ -64,6 +64,25 @@ editor serves `/onlyoffice/<version>/` from `npm run onlyoffice:build-client`
 output and otherwise only its fail-closed page; product images never contain
 Office artifacts.
 
+## What runs in production now
+
+Accounts and Drive run on the Contabo server from `/opt/xenode/src`, with
+`deploy/production.compose.yaml` on top of `docker-compose.yaml` and the settings
+in `/opt/xenode/production.env` (never in the repository). `BEING_BUILT=true`
+shows visitors of `xenode.in`, `drive` and `photos` that Xenode is being built;
+Xenode Ease, payments, the legal pages and `admin.xenode.in` work. Set it to
+`false` and start again to open Drive.
+
+To release, put `git archive` of the commit into `/opt/xenode/src`, then:
+
+```sh
+/opt/xenode/deploy.sh <commit>          # builds and starts both
+/opt/xenode/deploy.sh <older commit> up # goes back to an image that is there
+```
+
+The site from before still runs in Coolify behind routes of a lower priority. Do
+not redeploy it there: its Dockerfile is no longer in this repository.
+
 ## Storage counter reconciliation
 
 Authenticated Drive admins can read

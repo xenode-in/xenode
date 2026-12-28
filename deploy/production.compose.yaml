@@ -71,7 +71,10 @@ services:
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
     user: redis
     read_only: true
-    networks: [default]
+    networks:
+      default:
+        # "redis" is that of Coolify, on the network that Drive shares with it
+        aliases: [xenode-realtime]
 
 networks:
   coolify:
