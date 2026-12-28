@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { Button, Section } from "@xenode/ui";
+import { Button } from "@xenode/ui";
 
 export function FreefallConnect({ code, name, email }: { code: string; name: string; email: string }) {
   const [state, setState] = useState<"ask" | "busy" | "done">("ask");
@@ -28,22 +28,25 @@ export function FreefallConnect({ code, name, email }: { code: string; name: str
 
   if (state === "done") {
     return (
-      <Section title="Connected">
-        <p role="status" className="flex items-center gap-2 text-sm">
-          <Check className="size-4 text-primary" /> {name} belongs to your account now. You can close this page and go back to Xenode Ease.
-        </p>
-      </Section>
+      <div role="status">
+        <Check className="mx-auto size-12 text-primary" aria-hidden="true" />
+        <h1 className="mt-4 text-3xl font-semibold tracking-tight">You&apos;re in</h1>
+        <p className="mt-2 text-muted-foreground">Go back to Xenode Ease.</p>
+      </div>
     );
   }
   return (
-    <Section title={`Connect ${name}?`} description={`Xenode Ease on this PC will use the credits of ${email}.`}>
-      <p className="font-mono text-2xl tracking-widest" aria-label={`Code ${code.split("").join(" ")}`}>{code.slice(0, 4)}-{code.slice(4)}</p>
-      <p className="mt-3 text-sm text-muted-foreground">Connect only if Xenode Ease shows this same code on your own screen right now.</p>
-      <Button className="mt-5" onClick={connect} disabled={state === "busy"}>
+    <>
+      <h1 className="text-3xl font-semibold tracking-tight">Connect this PC</h1>
+      <p className="mt-2 text-muted-foreground">Does Xenode Ease show the same code?</p>
+      <p className="mt-8 font-mono text-4xl tracking-widest" aria-label={`Code ${code.split("").join(" ")}`}>{code.slice(0, 4)}-{code.slice(4)}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{name}</p>
+      <Button className="mt-8 h-12 w-full text-base" onClick={connect} disabled={state === "busy"}>
         {state === "busy" && <Loader2 className="animate-spin" />}
         Connect this PC
       </Button>
-      {problem && <p role="alert" className="mt-3 text-sm text-destructive">{problem}</p>}
-    </Section>
+      {problem && <p role="alert" className="mt-4 text-sm text-destructive">{problem}</p>}
+      <p className="mt-6 text-sm text-muted-foreground">{email}</p>
+    </>
   );
 }

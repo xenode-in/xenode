@@ -1,7 +1,4 @@
-import { Mic } from "lucide-react";
 import { findFreefallLink } from "@xenode/database";
-import { EmptyState, PageHeader } from "@xenode/ui";
-import { AccountShell } from "@/components/AccountShell";
 import { FreefallConnect } from "@/components/FreefallConnect";
 import { requireAccountsPageSession } from "@/lib/session";
 
@@ -18,17 +15,17 @@ export default async function FreefallPage({
   const session = await requireAccountsPageSession(code ? `/freefall?code=${code}` : "/freefall");
   const link = code ? await findFreefallLink(code) : null;
   return (
-    <AccountShell user={session.user}>
-      <PageHeader title="Connect Xenode Ease" description="Your credits, plan and promo codes belong to your account, on every PC that you connect." />
+    <main className="grid min-h-dvh place-items-center bg-background px-6 text-foreground">
+      <div className="w-full max-w-sm text-center">
       {link ? (
         <FreefallConnect code={code} name={link.name} email={session.user.email} />
       ) : (
-        <EmptyState
-          icon={Mic}
-          title={code ? "This code has expired" : "Start in Xenode Ease"}
-          description="Open Settings → Account in Xenode Ease and choose “Sign in”, or say “connect my account”. A new page opens with a fresh code."
-        />
+        <>
+          <h1 className="text-3xl font-semibold tracking-tight">{code ? "This code has expired" : "Open Xenode Ease"}</h1>
+          <p className="mt-2 text-muted-foreground">Choose “Sign in” in Xenode Ease.</p>
+        </>
       )}
-    </AccountShell>
+      </div>
+    </main>
   );
 }

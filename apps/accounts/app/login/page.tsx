@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Fingerprint } from "lucide-react";
-import { resumeAuthorizationPath } from "@/lib/presentation";
+import { resumeAuthorizationPath, vaultFreePage } from "@/lib/presentation";
 import { signInAndUnlockWithPasskey } from "@/lib/account-passkeys";
 
 type Mode = "signin" | "signup";
@@ -76,6 +76,9 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [tagline, setTagline] = useState(0);
   const [providers, setProviders] = useState({ google: false, github: false });
+  /** Somebody comes from Xenode Ease: one button for Google, and everything else only when they ask for it. */
+  const [ease, setEase] = useState(false);
+  const [byEmail, setByEmail] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(
@@ -95,7 +98,9 @@ export default function LoginPage() {
         }),
       )
       .catch(() => undefined);
-    const oauthError = new URLSearchParams(window.location.search).get("error");
+    const search = new URLSearchParams(window.location.search);
+    if (vaultFreePage(resumeAuthorizationPath(search))) queueMicrotask(() => setEase(true));
+    const oauthError = search.get("error");
     if (oauthError) {
       queueMicrotask(() =>
         setMessage(
@@ -269,6 +274,7 @@ export default function LoginPage() {
   }
 
   const isSignin = mode === "signin";
+  const short = ease && providers.google && !byEmail;
 
   return (
     <main className="auth-shell">
@@ -282,7 +288,7 @@ export default function LoginPage() {
         <div className="auth-brand-copy">
           <p className="auth-brand-kicker">Xenode Account</p>
           <p className="auth-brand-tagline" key={tagline}>
-            {TAGLINES[tagline]}
+            {ease ? "Your PC, by voice." : TAGLINES[tagline]}
           </p>
         </div>
       </aside>
@@ -295,15 +301,45 @@ export default function LoginPage() {
           </Link>
 
           <h1 className="auth-heading">
-            {isSignin ? "Welcome back" : "Create your account"}
+            {ease ? "Sign in to Xenode Ease" : isSignin ? "Welcome back" : "Create your account"}
           </h1>
-          <p className="auth-sub">
-            {isSignin
-              ? "Sign in with your email or username."
-              : "One account for Drive and Photos."}
-          </p>
+          {!ease && (
+            <p className="auth-sub">
+              {isSignin
+                ? "Sign in with your email or username."
+                : "One account for Drive and Photos."}
+            </p>
+          )}
 
-          {(providers.google || providers.github) && (
+          {ease && providers.google && (
+            <button
+              className="button button-block"
+              style={{ marginTop: 24, minHeight: 50 }}
+              type="button"
+              disabled={busy}
+              onClick={() => void continueWith("google")}
+            >
+              {busy && <Spinner />}
+              Continue with Google
+            </button>
+          )}
+          {short && (
+            <>
+              {message && (
+                <p className="status status-error" role="alert" style={{ marginTop: 16 }}>
+                  {message}
+                </p>
+              )}
+              <p className="auth-switch">
+                <button type="button" className="button-link" onClick={() => setByEmail(true)}>
+                  Use email instead
+                </button>
+              </p>
+            </>
+          )}
+          {ease && !short && <div style={{ height: 24 }} />}
+
+          {!ease && (providers.google || providers.github) && (
             <>
               <div className="button-row" style={{ marginBottom: 20 }}>
                 {providers.google && (
@@ -334,7 +370,7 @@ export default function LoginPage() {
             </>
           )}
 
-          <form className="form" onSubmit={submit}>
+          {!short && <form className="form" onSubmit={submit}>
             {!isSignin && (
               <div className="field">
                 <label htmlFor="name">Full name</label>
@@ -425,8 +461,8 @@ export default function LoginPage() {
               </div>
               {!isSignin && (
                 <p className="fine-print">
-                  At least 12 characters. You will choose a separate password for your
-                  encrypted Vault.
+                  At least 12 characters.
+                  {!ease && " You will choose a separate password for your encrypted Vault."}
                 </p>
               )}
             </div>
@@ -476,7 +512,7 @@ export default function LoginPage() {
                   ? "Sign in"
                   : "Create account"}
             </button>
-            {isSignin ? (
+            {isSignin && !ease ? (
               <>
                 <div className="auth-divider"><span>or</span></div>
                 <button
@@ -490,9 +526,9 @@ export default function LoginPage() {
                 </button>
               </>
             ) : null}
-          </form>
+          </form>}
 
-          <p className="auth-switch">
+          {!short && <p className="auth-switch">
             {isSignin ? "New to Xenode?" : "Already have an account?"}{" "}
             <button
               type="button"
@@ -501,9 +537,9 @@ export default function LoginPage() {
             >
               {isSignin ? "Create an account" : "Sign in"}
             </button>
-          </p>
+          </p>}
 
-          {isSignin && (
+          {isSignin && !ease && (
             <p className="fine-print" style={{ marginTop: 18, textAlign: "center" }}>
               For your privacy, wrong email, username, and password attempts all
               get the same response.
