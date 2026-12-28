@@ -69,8 +69,9 @@ Office artifacts.
 Accounts and Drive run on the Contabo server from `/opt/xenode/src`, with
 `deploy/production.compose.yaml` on top of `docker-compose.yaml` and the settings
 in `/opt/xenode/production.env` (never in the repository). `BEING_BUILT=true`
-shows visitors of `xenode.in`, `drive` and `photos` that Xenode is being built;
-Xenode Ease, payments, the legal pages and `admin.xenode.in` work. Set it to
+keeps Drive and Photos closed: login, sign-up and the app say that sign-in is not
+open yet, also on `xenode.in`. Its homepage and other public pages come from the
+site from before. Xenode Ease, payments and `admin.xenode.in` work. Set it to
 `false` and start again to open Drive.
 
 To release, put `git archive` of the commit into `/opt/xenode/src`, then:
@@ -80,7 +81,7 @@ To release, put `git archive` of the commit into `/opt/xenode/src`, then:
 /opt/xenode/deploy.sh <older commit> up # goes back to an image that is there
 ```
 
-The site from before still runs in Coolify behind routes of a lower priority. Do
+The site from before runs in Coolify and serves the public pages. Do
 not redeploy it there: its Dockerfile is no longer in this repository.
 
 ## Storage counter reconciliation

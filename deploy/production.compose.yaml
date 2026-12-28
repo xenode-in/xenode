@@ -3,7 +3,8 @@
 # Used together with docker-compose.yaml, which says how each of them is built and what it needs:
 #   docker compose -p xenode -f docker-compose.yaml -f deploy/production.compose.yaml up -d accounts drive redis
 #
-# The site from before still runs beside it. These routes have a higher priority, so taking this stack down brings it back.
+# The site from before still runs beside it and serves the homepage. These routes have a higher priority, so taking this stack down
+# opens all of it again.
 x-limits: &limits
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
@@ -55,13 +56,32 @@ services:
       traefik.docker.network: coolify
       traefik.http.middlewares.xenode-cloudflare-drive.ipallowlist.sourcerange: "173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
       traefik.http.routers.xenode-drive.entrypoints: https
-      traefik.http.routers.xenode-drive.rule: Host(`drive.xenode.in`) || Host(`photos.xenode.in`) || Host(`xenode.in`) || Host(`admin.xenode.in`)
+      traefik.http.routers.xenode-drive.rule: Host(`drive.xenode.in`) || Host(`photos.xenode.in`) || Host(`admin.xenode.in`)
       traefik.http.routers.xenode-drive.priority: "1000"
       traefik.http.routers.xenode-drive.middlewares: xenode-cloudflare-drive
       traefik.http.routers.xenode-drive.service: xenode-drive
       traefik.http.routers.xenode-drive.tls: "true"
       traefik.http.routers.xenode-drive.tls.certresolver: letsencrypt
       traefik.http.services.xenode-drive.loadbalancer.server.port: "3000"
+      # The homepage and everything else that is public stay with the site from before. Nobody can sign in to it, sign up or
+      # open the app: that is answered here. So are the payments of Xenode Ease, which Razorpay reports to xenode.in.
+      traefik.http.routers.xenode-closed.entrypoints: https
+      traefik.http.routers.xenode-closed.rule: "Host(`xenode.in`) && (PathPrefix(`/login`) || PathPrefix(`/two-factor`) || PathPrefix(`/verify-email`) || PathPrefix(`/recover`) || PathPrefix(`/onboarding`) || PathPrefix(`/dashboard`) || PathPrefix(`/sync`) || PathPrefix(`/checkout`) || PathPrefix(`/payment`) || PathPrefix(`/api/payment`) || (PathPrefix(`/api/auth`) && !Path(`/api/auth/get-session`)))"
+      traefik.http.routers.xenode-closed.priority: "1000"
+      traefik.http.routers.xenode-closed.middlewares: xenode-cloudflare-drive
+      traefik.http.routers.xenode-closed.service: xenode-drive
+      traefik.http.routers.xenode-closed.tls: "true"
+      traefik.http.routers.xenode-closed.tls.certresolver: letsencrypt
+      # The policy that also covers Xenode Ease. A redirect, because its styles lie on the other host
+      traefik.http.middlewares.xenode-privacy.redirectregex.regex: "^https?://xenode[.]in/privacy.*"
+      traefik.http.middlewares.xenode-privacy.redirectregex.replacement: "https://drive.xenode.in/privacy"
+      traefik.http.routers.xenode-privacy.entrypoints: https
+      traefik.http.routers.xenode-privacy.rule: Host(`xenode.in`) && Path(`/privacy`)
+      traefik.http.routers.xenode-privacy.priority: "1000"
+      traefik.http.routers.xenode-privacy.middlewares: xenode-cloudflare-drive,xenode-privacy
+      traefik.http.routers.xenode-privacy.service: xenode-drive
+      traefik.http.routers.xenode-privacy.tls: "true"
+      traefik.http.routers.xenode-privacy.tls.certresolver: letsencrypt
 
   # Only for tickets and events of the realtime connection. Nothing in it has to be kept.
   redis:

@@ -119,7 +119,7 @@ services:
       RZP_FREEFALL_PLUS_MONTHLY: ${RZP_FREEFALL_PLUS_MONTHLY:-}
       FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
-      # "true": visitors see that Xenode is being built. Xenode Ease and the admin panel work.
+      # "true": nobody can log in, sign up or open Drive. Xenode Ease and the admin panel work.
       BEING_BUILT: ${BEING_BUILT:-}
       ORGS_ENABLED: ${ORGS_ENABLED:-false}
       ONLYOFFICE_V2_ENABLED: ${ONLYOFFICE_V2_ENABLED:-false}
