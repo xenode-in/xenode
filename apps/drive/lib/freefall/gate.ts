@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { Agent } from "undici";
 import { z } from "zod";
 import {
-  consumeRateLimit, findFreefallDevice, freefallDayEnds, readFreefallAccess, spendFreefallCredits, type FreefallRefusal,
+  consumeRateLimit, findFreefallDevice, readFreefallAccess, spendFreefallCredits, type FreefallRefusal,
 } from "@xenode/database";
 import dbConnect from "@/lib/mongodb";
 import { bearer, fingerprint } from "./access";
@@ -36,13 +36,17 @@ const part = z.union([
   z.object({ type: z.literal("text"), text: z.string() }),
   z.object({ type: z.literal("image_url"), image_url: z.object({ url: z.string().startsWith("data:image/") }) }),
 ]);
-/** Only this goes on. Everything else that somebody writes into a question is left out. */
+/**
+ * Only this goes on. Everything else that somebody writes into a question is
+ * left out. A conversation of short steps has hundreds of messages: how long it
+ * may be is a matter of its bytes, and never of their number.
+ */
 const question = z.object({
   model: z.string().refine((name) => Object.hasOwn(FREEFALL_MODELS, name)),
   messages: z.array(z.object({
     role: z.enum(["system", "user", "assistant"]),
     content: z.union([z.string(), z.array(part).max(20)]),
-  })).min(1).max(200),
+  })).min(1).max(5000),
   max_tokens: z.number().int().min(1).max(32_768).default(4000),
   temperature: z.number().min(0).max(2).optional(),
   reasoning_effort: z.enum(["none", "low", "medium", "high"]).optional(),
@@ -67,8 +71,15 @@ const REFUSALS: Record<Exclude<FreefallRefusal, "">, () => NextResponse> = {
   paused: () => no(503, "paused", "Xenode Ease is being worked on right now."),
   blocked: () => no(403, "blocked", "This account is paused."),
   credits: () => no(402, "credits", "The credits of this account are used up."),
-  daily: () => no(429, "daily_limit", "The limit of this account for today is reached.", freefallDayEnds()),
 };
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
 
 /** Reads at most so much. null: it is more. */
 async function bodyOf(request: Request) {
@@ -104,12 +115,13 @@ export async function askFreefallModel(request: Request) {
 
   const text = await bodyOf(request);
   if (text === null) return no(413, "request", "This question is too long.");
-  let asked: z.infer<typeof question>;
-  try {
-    asked = question.parse(JSON.parse(text));
-  } catch {
+  const read = question.safeParse(parsed(text));
+  if (!read.success) {
+    // Which part of it was wrong, and never what stands in it
+    problem(`a question was refused: ${read.error.issues.slice(0, 3).map((one) => `${one.path.filter((part) => typeof part === "string").join(".") || "all"} ${one.code}`).join(", ")}`);
     return no(400, "request", "This is no question for the model of the plan.");
   }
+  const asked = read.data;
   const now = running.get(accountId) ?? 0;
   if (now >= AT_ONCE) return no(429, "too_many", "Too many questions at once.", 5);
   running.set(accountId, now + 1);

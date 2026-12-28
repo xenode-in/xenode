@@ -49,9 +49,7 @@ export async function freefallOverview(accountId: string) {
       ends: balance.account.cancelAtEnd,
     },
     usage,
-    /** Credits for one day, 0 without a limit, and what counts toward it. */
-    day: { limit: access.dailyLimit, used: access.usedToday },
-    /** Why nothing works right now: "", "paused", "blocked", "credits" or "daily". */
+    /** Why nothing works right now: "", "paused", "blocked" or "credits". */
     refusal: access.refusal,
     /** Where the app can go straight to, or null. It checks the certificate of this host there in any case. */
     near: process.env.FREEFALL_NEAR?.trim() || null,

@@ -19,10 +19,6 @@ export interface FreefallAccountRecord {
   debt: number;
   /** The gateway refuses everything of this account. */
   blocked: boolean;
-  /** Credits for one day. null: what the settings say for its kind. 0: no limit. */
-  dailyLimit?: number | null;
-  /** Somebody at our side has given this day anew: so much of its use does not count toward the limit. */
-  forgiven?: { day: string; credits: number } | null;
   /** Since when the user shares the log of the app. null: they do not. */
   logsSince?: Date | null;
   /** The subscription that credits are renewed from. */
@@ -44,11 +40,6 @@ const accountSchema = new Schema<FreefallAccountRecord>(
     unlimited: { type: Boolean, required: true, default: false },
     debt: { type: Number, required: true, default: 0, min: 0 },
     blocked: { type: Boolean, required: true, default: false },
-    dailyLimit: { type: Number, default: null, min: 0 },
-    forgiven: {
-      type: new Schema({ day: { type: String, required: true }, credits: { type: Number, required: true } }, { _id: false }),
-      default: null,
-    },
     logsSince: { type: Date, default: null },
     subscriptionId: { type: String, default: null },
     planSlug: { type: String, default: null },
@@ -222,9 +213,6 @@ export interface FreefallSettingsRecord {
   /** Free credits to begin with, and days until they end. 0 credits: no trial. */
   trialCredits: number;
   trialDays: number;
-  /** Credits for one day without and with a paid plan. 0: no limit. */
-  freeDaily: number;
-  paidDaily: number;
   /** Questions to the AI in one minute, for each account. */
   perMinute: number;
   /** PCs that one account can connect. */
@@ -238,8 +226,6 @@ const settingsSchema = new Schema<FreefallSettingsRecord>(
     _id: { type: String, required: true },
     trialCredits: { type: Number, required: true, min: 0 },
     trialDays: { type: Number, required: true, min: 1 },
-    freeDaily: { type: Number, required: true, min: 0 },
-    paidDaily: { type: Number, required: true, min: 0 },
     perMinute: { type: Number, required: true, min: 1 },
     devices: { type: Number, required: true, min: 1 },
     paused: { type: Boolean, required: true },

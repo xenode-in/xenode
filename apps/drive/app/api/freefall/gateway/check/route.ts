@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     requireFreefallGateway(request);
     const device = await findFreefallDevice((await parseJson(request, body)).keyHash);
     if (!device) throw new BillingError(404, "This PC is not connected to an account.", "not_connected");
-    const { left, unlimited, refusal, room, ends } = await readFreefallAccess(device.accountId);
-    return { accountId: device.accountId, left, unlimited, refusal, room, ends };
+    const { left, unlimited, refusal, room } = await readFreefallAccess(device.accountId);
+    return { accountId: device.accountId, left, unlimited, refusal, room };
   });
 }

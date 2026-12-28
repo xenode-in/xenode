@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  FreefallAccount, FreefallGrant, FreefallLog, approveFreefallLink, createFreefallLink, freefallDayEnds, grantFreefallCredits,
+  FreefallAccount, FreefallGrant, FreefallLog, approveFreefallLink, createFreefallLink, grantFreefallCredits,
   readFreefallAccess, readFreefallBalance, readFreefallUsage, spendFreefallCredits, writeFreefallSettings,
 } from "@xenode/database";
 import { POST as ask } from "@/app/api/freefall/gate/inference/v1/chat/completions/route";
@@ -142,22 +142,29 @@ describe("the gateway to the AI", () => {
 });
 
 describe("limits", () => {
-  it("ends the day at its limit, and an admin can begin it anew", async () => {
-    await writeFreefallSettings({ freeDaily: 20 });
+  it("ends with the credits and never with the day, and an admin can fill them up again", async () => {
     const { accountId, key } = await customer();
-    await spendFreefallCredits({ accountId, ref: `day${accountId}`, credits: 20 });
-    const full = await ask(request(question(), key));
-    expect([full.status, (await full.json()).error.code]).toEqual([429, "daily_limit"]);
-    expect(Number(full.headers.get("retry-after"))).toBeLessThanOrEqual(86_400);
     const patch = (body: unknown) => change(request(body, undefined, "PATCH"), { params: Promise.resolve({ accountId }) });
-    expect(await (await patch({ action: "reset_day" })).json()).toMatchObject({ usedToday: 0, refusal: "", left: 80 });
-    expect((await readFreefallAccess(accountId)).room).toBe(20);
-    expect((await readFreefallUsage(accountId)).today.credits).toBe(20);
-    expect(await (await patch({ action: "daily_limit", credits: 0 })).json()).toMatchObject({ dailyLimit: 0, ownDailyLimit: 0 });
-    expect(await (await patch({ action: "daily_limit", credits: null })).json()).toMatchObject({ dailyLimit: 20, ownDailyLimit: null });
-    await FreefallAccount.updateOne({ accountId }, { status: "active", planSlug: "starter" });
-    expect((await readFreefallAccess(accountId)).dailyLimit).toBe(0);
-    expect(freefallDayEnds(new Date("2026-12-28T18:29:00Z"))).toBe(60);
+    await spendFreefallCredits({ accountId, ref: `day${accountId}`, credits: 99 });
+    expect((await readFreefallAccess(accountId)).room).toBe(51);
+    await (await ask(request(question(), key))).text();
+    await FreefallGrant.create({ accountId, source: "trial", ref: `old${accountId}`, credits: 250, left: 0, expiresAt: new Date(Date.now() - DAY) });
+    await spendFreefallCredits({ accountId, ref: `over${accountId}`, credits: 500 });
+    const empty = await ask(request(question(), key));
+    expect([empty.status, (await empty.json()).error.code]).toEqual([402, "credits"]);
+    expect(await (await patch({ action: "refill" })).json()).toMatchObject({ left: 100, debt: 0, refusal: "" });
+    expect((await readFreefallUsage(accountId)).today.credits).toBeGreaterThan(590);
+    expect((await patch({ action: "daily_limit", credits: 5 })).status).toBe(400);
+  });
+
+  it("takes a conversation of many short steps, and writes down why it refuses one", async () => {
+    const { key } = await customer();
+    const steps = Array.from({ length: 901 }, (_, n) => ({ role: n % 2 ? "assistant" : "user", content: "click Save #5" }));
+    expect((await ask(request(question({ messages: steps }), key))).status).toBe(200);
+    const noted = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await ask(request(question({ messages: [{ role: "robot", content: "secret words" }] }), key))).status).toBe(400);
+    expect(JSON.stringify(noted.mock.calls)).toMatch(/refused: messages\.role/u);
+    expect(JSON.stringify(noted.mock.calls)).not.toContain("secret words");
   });
 
   it("pauses one account, or everybody", async () => {

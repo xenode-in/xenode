@@ -168,7 +168,7 @@ describe("credits", () => {
     for (const wrong of [undefined, key, "wrong"]) expect((await usage(ask(report, wrong))).status).toBe(401);
     expect((await usage(ask(report, GATEWAY))).status).toBe(200);
     expect((await usage(ask({ ...report, ref: "report-2", credits: -5 }, GATEWAY))).status).toBe(400);
-    expect(await (await check(ask({ keyHash: hash(key) }, GATEWAY))).json()).toEqual({ accountId, left: -1, unlimited: false, refusal: "", room: 49, ends: "credits" });
+    expect(await (await check(ask({ keyHash: hash(key) }, GATEWAY))).json()).toEqual({ accountId, left: -1, unlimited: false, refusal: "", room: 49 });
     expect((await check(ask({ keyHash: hash("nobody") }, GATEWAY))).status).toBe(404);
     vi.stubEnv("FREEFALL_GATEWAY_SECRET", "");
     expect((await usage(ask(report, ""))).status).toBe(401);

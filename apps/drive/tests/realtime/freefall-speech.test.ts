@@ -17,7 +17,7 @@ function listen(server: Server) {
 /** Our server with the speech gateway, the accounts behind it, and an invented speech service. */
 async function world(more: object = {}, service: { refuses?: boolean } = {}) {
   const state = {
-    access: { status: 200, body: { accountId: "a".repeat(24), refusal: "", room: 1000 as number | null, ends: "credits" } },
+    access: { status: 200, body: { accountId: "a".repeat(24), refusal: "", room: 1000 as number | null } },
     reports: [] as { ref: string; credits: number; speechSeconds: number }[],
     fails: 0, calls: [] as IncomingMessage[], sound: 0, asked: 0,
   };
@@ -110,7 +110,7 @@ describe("speech of the plan", () => {
     state.access.status = 500;
     expect(await connect(key()).closed).toBe(1013);
     state.access.status = 200;
-    for (const [refusal, code] of [["credits", 4402], ["daily", 4429], ["blocked", 4403], ["paused", 1013]] as const) {
+    for (const [refusal, code] of [["credits", 4402], ["blocked", 4403], ["paused", 1013]] as const) {
       state.access.body.refusal = refusal;
       expect(await connect(key()).closed).toBe(code);
     }
@@ -123,13 +123,12 @@ describe("speech of the plan", () => {
   it("stops before the next phrase when the room is used up", async () => {
     const { state, connect } = await world();
     state.access.body.room = 0.05;
-    state.access.body.ends = "daily";
     const pc = connect(key());
     await pc.next();
     pc.say(1);
     expect((await pc.next()).event).toBe("transcript.final");
     pc.say(1);
-    expect(await pc.closed).toBe(4429);
+    expect(await pc.closed).toBe(4402);
   });
 
   it("does not listen without end, and only to so many PCs", async () => {

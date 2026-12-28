@@ -19,7 +19,7 @@ const FIXED = {
   model: "saaras:v4", mode: "codemix", stream_type: "fast", endpointing: "manual", encoding: "mulaw", sample_rate: "16000",
 };
 /** With these the line to a PC is closed. The app knows what each of them means. */
-export const CLOSED = { unknown: 4401, credits: 4402, blocked: 4403, daily: 4429, later: 1013 };
+export const CLOSED = { unknown: 4401, credits: 4402, blocked: 4403, later: 1013 };
 
 const defaults = {
   ear: EAR,
@@ -81,7 +81,7 @@ export function attachFreefallSpeech(httpServer, options) {
   function refusal(account) {
     if (account.refusal) return account.refusal;
     const open = account.told + account.credits;
-    return account.room !== null && account.room - open <= 0 ? account.ends : "";
+    return account.room !== null && account.room - open <= 0 ? "credits" : "";
   }
 
   /** The account of a key. null: there is none. It throws when nobody can tell right now. */
@@ -98,9 +98,9 @@ export function attachFreefallSpeech(httpServer, options) {
     }
     let account = known?.account ?? null;
     if (answer.status === 200) {
-      const { accountId, room, ends, refusal: why } = answer.told;
+      const { accountId, room, refusal: why } = answer.told;
       account = accounts.get(accountId) ?? { id: accountId, credits: 0, seconds: 0, told: 0, near: new Set() };
-      Object.assign(account, { room, ends, refusal: why });
+      Object.assign(account, { room, refusal: why });
       accounts.set(accountId, account);
     } else if (answer.status === 404) {
       account = null;

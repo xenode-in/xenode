@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -43,6 +44,16 @@ async function send(url: string, method: string, body?: unknown) {
 
 function failed(error: unknown) {
   toast.error(error instanceof Error ? error.message : "That did not work. Please try again.");
+}
+
+/** Does this again and again, as long as somebody looks at the page. */
+function useLive(work: () => void, seconds: number) {
+  const last = useRef(work);
+  useEffect(() => { last.current = work; });
+  useEffect(() => {
+    const timer = setInterval(() => { if (!document.hidden) last.current(); }, seconds * 1000);
+    return () => clearInterval(timer);
+  }, [seconds]);
 }
 
 function emptyForm() {
@@ -186,6 +197,11 @@ function Customers({ initial, onOpen, version }: { initial: FreefallAccountRow[]
       .then((told) => { if (current) setAccounts(told.accounts); }, failed);
     return () => { current = false; };
   }, [version, asked]);
+  useLive(() => {
+    const now = asked;
+    // The next time it may work again
+    send(`/api/admin/freefall/accounts?search=${encodeURIComponent(now)}`, "GET").then((told) => { if (now === asked) setAccounts(told.accounts); }, () => {});
+  }, 5);
 
   return (
     <section className="space-y-4">
@@ -301,8 +317,8 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 function told(one: FreefallCustomer["events"][number]) {
   const p = one.payload as Record<string, string | number | boolean | null>;
   const words: Record<string, string> = {
-    credits: `${p.credits} credits given`, trial: `Trial extended by ${p.days} days`, reset_day: "Limit of the day reset", clear_debt: "Debt cleared",
-    daily_limit: p.credits === null ? "Daily limit as for everybody" : p.credits ? `Daily limit ${p.credits}` : "No daily limit",
+    credits: `${p.credits} credits given`, trial: `Trial extended by ${p.days} days`, refill: "Credits reset", clear_debt: "Debt cleared",
+    reset_day: "Limit of the day reset", daily_limit: "Daily limit changed",
     unlimited: p.on ? "Made unlimited" : "Limited again", blocked: p.on ? "Account paused" : "Account active again", disconnect: "A PC disconnected", cancel_plan: "Plan cancelled",
   };
   if (one.type === "admin.freefall.account.changed") return `${words[String(p.action)] ?? "Changed"} by ${p.by}`;
@@ -319,21 +335,20 @@ function Customer({ accountId, onClose, onChanged }: { accountId: string; onClos
   const [credits, setCredits] = useState(500);
   const [days, setDays] = useState(7);
   const [extra, setExtra] = useState(0);
-  const [limit, setLimit] = useState("");
   const [logs, setLogs] = useState<FreefallLogRow[] | null>(null);
   const url = `/api/admin/freefall/accounts/${accountId}`;
 
   useEffect(() => {
     let current = true;
     send(url, "GET").then((found: FreefallCustomer) => {
-      if (!current) return;
-      setOne(found);
-      setLimit(found.ownDailyLimit === null ? "" : String(found.ownDailyLimit));
+      if (current) setOne(found);
     }, (error) => { failed(error); onClose(); });
     return () => { current = false; };
     // Only for another customer
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
+
+  useLive(() => { if (!busy) send(url, "GET").then(setOne, () => {}); }, 5);
 
   async function change(body: Record<string, unknown>, done: string, question?: string) {
     if (question && !confirm(question)) return;
@@ -372,9 +387,9 @@ function Customer({ accountId, onClose, onChanged }: { accountId: string; onClos
           <div className="space-y-6 px-4 pb-8 text-sm">
             <div className="grid grid-cols-2 gap-3">
               <Tile label="Credits left" value={one.unlimited ? "Unlimited" : number.format(Math.round(one.left))} detail={one.debt ? `${number.format(one.debt)} owed` : undefined} />
-              <Tile label="Used today" value={number.format(Math.round(one.usedToday))} detail={one.dailyLimit ? `of ${number.format(one.dailyLimit)}` : "no daily limit"} />
+              <Tile label="Used today" value={number.format(Math.round(one.usedToday))} detail="credits" />
             </div>
-            {one.refusal && <p className="text-amber-300">{{ paused: "Everybody is paused right now.", blocked: "You have paused this account.", credits: "Cannot go on: the credits are used up.", daily: "Cannot go on today: the daily limit is reached." }[one.refusal]}</p>}
+            {one.refusal && <p className="text-amber-300">{{ paused: "Everybody is paused right now.", blocked: "You have paused this account.", credits: "Cannot go on: the credits are used up." }[one.refusal]}</p>}
 
             <Panel title="Give credits">
               <form className="flex flex-wrap items-center gap-2" onSubmit={(event) => { event.preventDefault(); void change({ action: "credits", credits }, `${number.format(credits)} credits given`); }}>
@@ -393,12 +408,8 @@ function Customer({ accountId, onClose, onChanged }: { accountId: string; onClos
             </Panel>
 
             <Panel title="Limits">
-              <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void change({ action: "daily_limit", credits: limit.trim() === "" ? null : Number(limit) }, "Daily limit saved"); }}>
-                <Field label="Credits a day (empty: as for everybody, 0: no limit)" id="day-limit"><Input id="day-limit" type="number" min={0} max={1_000_000} value={limit} onChange={(event) => setLimit(event.target.value)} className={small} /></Field>
-                <Button type="submit" size="sm" variant="secondary" disabled={busy}>Save</Button>
-              </form>
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => change({ action: "reset_day" }, "Today begins anew")}>Reset today&apos;s limit</Button>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => change({ action: "refill" }, "All credits are there again", "Fill up all running credits of this customer again?")}>Reset credits</Button>
                 {one.debt > 0 && <Button size="sm" variant="secondary" disabled={busy} onClick={() => change({ action: "clear_debt" }, "Debt cleared")}>Clear debt</Button>}
               </div>
               <label className="flex items-center justify-between gap-4">Unlimited, for yourself and for testing
@@ -485,14 +496,12 @@ function Rules({ initial }: { initial: FreefallRules }) {
   return (
     <form className="max-w-3xl space-y-8" onSubmit={(event) => {
       event.preventDefault();
-      const { trialCredits, trialDays, freeDaily, paidDaily, perMinute, devices } = rules;
-      void save({ trialCredits, trialDays, freeDaily, paidDaily, perMinute, devices });
+      const { trialCredits, trialDays, perMinute, devices } = rules;
+      void save({ trialCredits, trialDays, perMinute, devices });
     }}>
       <div className="grid gap-5 sm:grid-cols-2">
         {amount("trialCredits", "Credits of a new trial", `Costs you up to ${rupees(rules.trialCredits * 10)} for each new account. 0 switches the trial off.`)}
         {amount("trialDays", "Days of a new trial", "Running trials do not change.", 1)}
-        {amount("freeDaily", "Credits a day without a plan", "0: no limit")}
-        {amount("paidDaily", "Credits a day with a plan", "0: no limit, until the credits are used")}
         {amount("perMinute", "AI requests a minute", "For each account", 1)}
         {amount("devices", "PCs for each account", "Those that are connected stay", 1)}
       </div>
@@ -538,6 +547,8 @@ export function FreefallManager({ initialCodes, initialAccounts, numbers, rules,
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const router = useRouter();
+  useLive(() => router.refresh(), 15);
   return (
     <>
       <Tabs defaultValue="overview" className="gap-6">

@@ -31,8 +31,12 @@ reads files, Spaces or keys, and nothing here writes `Usage`.
 - When the last credit is gone, 50 more can be used, so that somebody who cannot use their hands can still buy some by
   voice. The next credits pay them back first.
 - Free credits are given once for each account with a confirmed address, and once for each PC.
-- Limits that count for everybody (trial, credits a day, requests a minute, PCs, a pause for all) stand in
-  `freefallSettings` and are changed in the admin panel. An account can have a daily limit of its own.
+- The only limit is the credits of the plan: there is none for a single day. The app tells its user when 75, 50 and 25
+  percent are left. An admin can fill the running credits of an account up again.
+- What counts for everybody (trial, requests a minute, PCs, a pause for all) stands in `freefallSettings` and is changed in
+  the admin panel.
+- A conversation may have thousands of short messages. Until 2026-12-28 it was refused after 200, and then every question
+  failed until the app was started again. Why a question is refused stands in the log of the server.
 - The speech gateway runs beside Next.js, so it asks and reports through `/api/freefall/gateway/*` on the same server,
   with a secret that `server.mjs` makes for itself. A report has a `ref` and counts once.
 - The log of the app comes only from users who have switched that on, is kept for 30 days, and is deleted when they switch

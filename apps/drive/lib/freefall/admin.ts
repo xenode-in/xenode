@@ -2,8 +2,8 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { z } from "zod";
 import {
-  FreefallAccount, FreefallDevice, FreefallGrant, FreefallPromoCode, FreefallUsage, extendFreefallTrial, forgiveFreefallDay, freefallDay,
-  grantFreefallCredits, readFreefallAccess, readFreefallLogs,
+  FreefallAccount, FreefallDevice, FreefallGrant, FreefallPromoCode, FreefallUsage, extendFreefallTrial, freefallDay,
+  grantFreefallCredits, readFreefallAccess, readFreefallLogs, refillFreefallCredits,
 } from "@xenode/database";
 import { getAdminSession } from "@/lib/admin/session";
 import { BillingError } from "@/lib/billing/http";
@@ -159,10 +159,8 @@ const note = z.string().trim().max(200).default("");
 export const accountChange = z.discriminatedUnion("action", [
   z.object({ action: z.literal("credits"), credits: z.number().int().min(1).max(100_000), days: z.number().int().min(0).max(3650).default(0), note }).strict(),
   z.object({ action: z.literal("trial"), days: z.number().int().min(1).max(365), credits: z.number().int().min(0).max(100_000).default(0) }).strict(),
-  z.object({ action: z.literal("reset_day") }).strict(),
+  z.object({ action: z.literal("refill") }).strict(),
   z.object({ action: z.literal("clear_debt") }).strict(),
-  /** null: what the settings say. 0: no limit. */
-  z.object({ action: z.literal("daily_limit"), credits: z.number().int().min(0).max(1_000_000).nullable() }).strict(),
   z.object({ action: z.literal("unlimited"), on: z.boolean() }).strict(),
   z.object({ action: z.literal("blocked"), on: z.boolean() }).strict(),
   z.object({ action: z.literal("disconnect"), device: z.string().regex(/^[a-f0-9]{24}$/u) }).strict(),
@@ -182,9 +180,8 @@ export async function changeFreefallAccount(accountId: string, change: z.infer<t
     case "trial":
       await extendFreefallTrial({ accountId, days: change.days, credits: change.credits, ref: randomUUID(), note: `Trial from ${admin.username}` });
       break;
-    case "reset_day": await forgiveFreefallDay(accountId); break;
+    case "refill": await refillFreefallCredits(accountId); break;
     case "clear_debt": await set({ debt: 0 }); break;
-    case "daily_limit": await set({ dailyLimit: change.credits }); break;
     case "unlimited": await set({ unlimited: change.on }); break;
     case "blocked": await set({ blocked: change.on }); break;
     case "disconnect": {
@@ -216,7 +213,7 @@ export async function readFreefallCustomer(accountId: string) {
   return {
     accountId, name: user?.name ?? "", email: user?.email ?? "",
     left: access.left, debt: account.debt, unlimited: account.unlimited, blocked: account.blocked === true, refusal: access.refusal,
-    dailyLimit: access.dailyLimit, ownDailyLimit: account.dailyLimit ?? null, usedToday: access.usedToday,
+    usedToday: access.usedToday,
     plan: freefallPlan(account.planSlug)?.name ?? null, status: account.status ?? null, subscriptionId: account.subscriptionId ?? null,
     currentEnd: account.currentEnd?.toISOString() ?? null, cancelAtEnd: account.cancelAtEnd,
     since: account.createdAt.toISOString(), logsSince: account.logsSince?.toISOString() ?? null,
@@ -288,8 +285,6 @@ export type FreefallNumbers = Awaited<ReturnType<typeof readFreefallNumbers>>;
 export const rulesChange = z.object({
   trialCredits: z.number().int().min(0).max(100_000),
   trialDays: z.number().int().min(1).max(365),
-  freeDaily: z.number().int().min(0).max(1_000_000),
-  paidDaily: z.number().int().min(0).max(1_000_000),
   perMinute: z.number().int().min(1).max(600),
   devices: z.number().int().min(1).max(100),
   paused: z.boolean(),

@@ -26,8 +26,6 @@ const LINK_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const FREEFALL_DEFAULTS = {
   trialCredits: 250,
   trialDays: 14,
-  freeDaily: 100,
-  paidDaily: 0,
   perMinute: 60,
   devices: 5,
   paused: false,
@@ -87,9 +85,8 @@ export type FreefallRules = Omit<FreefallSettingsRecord, "_id">;
 export async function readFreefallSettings(): Promise<FreefallRules> {
   await connectDatabase();
   const saved = await FreefallSettings.findById("settings").lean();
-  const { _id, ...rules } = { ...FREEFALL_DEFAULTS, _id: "settings", ...saved };
-  void _id;
-  return rules;
+  const { trialCredits, trialDays, perMinute, devices, paused } = { ...FREEFALL_DEFAULTS, ...saved };
+  return { trialCredits, trialDays, perMinute, devices, paused };
 }
 
 export async function writeFreefallSettings(change: Partial<FreefallRules>) {
@@ -304,17 +301,13 @@ export async function spendFreefallCredits(
 // ---- who may use it right now
 
 /** Why the gateway says no. "" when it does not. */
-export type FreefallRefusal = "" | "paused" | "blocked" | "credits" | "daily";
+export type FreefallRefusal = "" | "paused" | "blocked" | "credits";
 
-const PAYING = ["authenticated", "active", "pending"];
-
-function dailyLimitOf(account: Pick<FreefallAccountRecord, "dailyLimit" | "status" | "unlimited"> | null, rules: FreefallRules) {
-  if (account?.unlimited) return 0;
-  if (typeof account?.dailyLimit === "number") return account.dailyLimit;
-  return PAYING.includes(account?.status ?? "") ? rules.paidDaily : rules.freeDaily;
-}
-
-/** Everything the gateway has to know before it passes something on. `room`: credits that may still be used now. */
+/**
+ * Everything the gateway has to know before it passes something on. Only the
+ * credits of the plan are a limit, and never a single day. `room`: credits that
+ * may still be used now.
+ */
 export async function readFreefallAccess(accountId: string, now = new Date()) {
   const [balance, rules, today] = await Promise.all([
     readFreefallBalance(accountId, now),
@@ -322,42 +315,26 @@ export async function readFreefallAccess(accountId: string, now = new Date()) {
     FreefallUsage.findById(`${accountId}:${freefallDay(now)}`).lean(),
   ]);
   const { account, left, unlimited } = balance;
-  const dailyLimit = dailyLimitOf(account, rules);
-  const forgiven = account?.forgiven?.day === freefallDay(now) ? account.forgiven.credits : 0;
-  const usedToday = rounded(Math.max(0, (today?.credits ?? 0) - forgiven));
-  const byDay = dailyLimit ? dailyLimit - usedToday : Number.POSITIVE_INFINITY;
-  const byCredits = unlimited ? Number.POSITIVE_INFINITY : left + FREEFALL_OVERDRAFT;
+  /** null: as much as they like. */
+  const room = unlimited ? null : rounded(left + FREEFALL_OVERDRAFT);
   const refusal: FreefallRefusal = rules.paused
     ? "paused"
     : account?.blocked
       ? "blocked"
-      : byCredits <= 0
+      : room !== null && room <= 0
         ? "credits"
-        : byDay <= 0
-          ? "daily"
-          : "";
-  const room = Math.min(byDay, byCredits);
-  return {
-    refusal, left, unlimited, dailyLimit, usedToday, perMinute: rules.perMinute,
-    /** null: as much as they like. */
-    room: Number.isFinite(room) ? rounded(room) : null,
-    /** What ends first: the credits, or the limit for this day. */
-    ends: byDay < byCredits ? ("daily" as const) : ("credits" as const),
-    balance,
-  };
+        : "";
+  return { refusal, left, unlimited, usedToday: rounded(today?.credits ?? 0), perMinute: rules.perMinute, room, balance };
 }
 
-/** Seconds until midnight in India, when a new day begins. */
-export function freefallDayEnds(now = new Date()) {
-  const local = now.getTime() + 330 * MINUTE;
-  return Math.ceil((DAY - (local % DAY)) / 1000);
-}
-
-/** Today's use does not count toward the daily limit any more. It stays in the statistics. */
-export async function forgiveFreefallDay(accountId: string, now = new Date()) {
-  const day = freefallDay(now);
-  const credits = (await FreefallUsage.findById(`${accountId}:${day}`).lean())?.credits ?? 0;
-  await FreefallAccount.updateOne({ accountId }, { $set: { forgiven: { day, credits } } });
+/** Everything that still runs is full again, and nothing is owed. What was used stays in the statistics. */
+export async function refillFreefallCredits(accountId: string, now = new Date()) {
+  await connectWithIndexes();
+  await withTransaction(async (session) => {
+    const running = { accountId, $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }] };
+    await FreefallGrant.updateMany(running, [{ $set: { left: "$credits" } }], { session, updatePipeline: true });
+    await FreefallAccount.updateOne({ accountId }, { $set: { debt: 0 } }, { session });
+  });
 }
 
 /** More days, and more credits if wanted, for the free start. Somebody who never had one gets it now. */
