@@ -3,9 +3,12 @@ import { NextResponse } from "next/server";
 /**
  * While BEING_BUILT is "true", everybody sees a page that says so, on every host
  * that leads to Drive. What Xenode Ease needs goes on to work: its accounts and
- * gateway, payments and scheduled jobs. The admin panel has a host of its own.
+ * gateway, payments and scheduled jobs, and what everybody may read about their
+ * data. The admin panel has a host of its own.
  */
-const OPEN = ["/api/freefall/", "/api/payment/razorpay/webhook", "/api/cron/"];
+const OPEN = ["/api/freefall/", "/api/payment/razorpay/webhook", "/api/cron/", "/privacy", "/terms"];
+/** The pictures of those two pages. */
+const PICTURE = /^\/[\w-]+\.(?:png|svg|webp|ico)$/u;
 
 const PAGE = `<!doctype html>
 <html lang="en">
@@ -24,19 +27,22 @@ const PAGE = `<!doctype html>
   h1 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.025em; }
   p { margin: 0; color: var(--quiet); }
   p.name { color: var(--ink); }
+  nav { margin-top: 2rem; display: flex; gap: 1.25rem; font-size: .875rem; }
+  a { color: var(--quiet); }
 </style>
 </head>
 <body><main>
 <p class="name">Xenode</p>
 <h1>We are still building this.</h1>
 <p>Xenode Drive and Photos are not open yet. Please come back soon.</p>
+<nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
 </main></body>
 </html>`;
 
 /** The answer for a visitor, or null when this request goes on as usual. */
 export function beingBuilt(pathname: string): NextResponse | null {
   if (process.env.BEING_BUILT !== "true") return null;
-  if (OPEN.some((path) => pathname === path || (path.endsWith("/") && pathname.startsWith(path)))) return null;
+  if (OPEN.some((path) => pathname === path || (path.endsWith("/") && pathname.startsWith(path))) || PICTURE.test(pathname)) return null;
   // 503: search engines and apps understand that it is only for a while
   const headers = { "Cache-Control": "no-store", "Retry-After": "86400", "X-Robots-Tag": "noindex" };
   if (pathname.startsWith("/api/")) {

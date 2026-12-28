@@ -60,7 +60,7 @@ export default async function PrivacyPage() {
     ],
   };
 
-  const lastUpdated = "June 2, 2026";
+  const lastUpdated = "December 28, 2026";
 
   return (
     <div className="relative min-h-screen flex flex-col font-sans bg-background text-foreground transition-colors duration-300">
@@ -203,6 +203,49 @@ export default async function PrivacyPage() {
                 Service, such as browser type, operating system, and general
                 interaction patterns. This data is aggregated and cannot be used
                 to identify individual users.
+              </p>
+
+              <h3 className="text-lg font-semibold text-foreground mt-6 mb-3">
+                2.4 Xenode Ease for Windows
+              </h3>
+              <p className="mb-4">
+                Xenode Ease is an assistant that works on your PC. It is not
+                end-to-end encrypted: to do what you ask, it has to send
+                something to an AI. With a Xenode account this is what happens:
+              </p>
+              <ul className="list-disc pl-6 space-y-2 text-foreground/70 mb-4">
+                <li>
+                  <strong className="text-foreground">What you ask.</strong>{" "}
+                  For each request your words, the names of what is on the screen and, when needed, a picture of the window in front go through our server to Fireworks AI, which works out the answer.
+                </li>
+                <li>
+                  <strong className="text-foreground">Your voice.</strong>{" "}
+                  While you talk, the sound goes through our server to Sarvam AI in India, which writes it down.
+                </li>
+                <li>
+                  <strong className="text-foreground">What we keep.</strong>{" "}
+                  Our server passes this on and does not store it. We keep only how much was used each day: seconds of speech, number of requests and credits.
+                </li>
+                <li>
+                  <strong className="text-foreground">Activity log.</strong>{" "}
+                  Only if you switch it on, we receive a log of what you said and what was done, without passwords, codes, sound and pictures. It is deleted after 30 days, or as soon as you switch it off.
+                </li>
+                <li>
+                  <strong className="text-foreground">Your PC.</strong>{" "}
+                  We store its name and a one-way fingerprint of it, so that free credits are given once for each PC.
+                </li>
+                <li>
+                  <strong className="text-foreground">Sign in with Google.</strong>{" "}
+                  If you use it, we receive your name, email address and profile picture, and use them only for your account.
+                </li>
+                <li>
+                  <strong className="text-foreground">Payments.</strong>{" "}
+                  Razorpay handles them. We never see your card or bank details.
+                </li>
+              </ul>
+              <p className="mb-4">
+                If you use your own AI key or a model on your PC instead, your
+                requests go there and not through our server.
               </p>
             </section>
 

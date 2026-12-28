@@ -48,10 +48,10 @@ describe("proxy office routing", () => {
         expect(response.status).toBe(503);
         expect(await response.text()).toContain("still building this");
       }
-      for (const path of ["/api/objects", "/api/admin/login", "/api/freefallx", "/api/payment/razorpay/webhook/x"]) {
+      for (const path of ["/api/objects", "/api/admin/login", "/api/freefallx", "/privacyx", "/dashboard/x.png", "/api/payment/razorpay/webhook/x"]) {
         expect(proxy(request(host, path)).status).toBe(503);
       }
-      for (const path of ["/api/freefall/account", "/api/payment/razorpay/webhook", "/api/cron/purge-bin"]) {
+      for (const path of ["/api/freefall/account", "/api/payment/razorpay/webhook", "/api/cron/purge-bin", "/privacy", "/terms", "/grain.png"]) {
         expect(proxy(request(host, path)).headers.get("x-middleware-next")).toBe("1");
       }
     }

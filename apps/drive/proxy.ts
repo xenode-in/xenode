@@ -33,7 +33,6 @@ const DRIVE_SESSION_COOKIE = "xenode_drive_session";
 const ADMIN_HOSTNAMES = [
   "admin.xenode.in",
   "admin.localhost",
-  "admin.localhost:3000",
 ];
 
 const RETIRED_HOSTNAMES = [
@@ -111,9 +110,7 @@ function routeRequest(req: NextRequest) {
   }
 
 
-  const isAdminHost = ADMIN_HOSTNAMES.some(
-    (h) => hostname === h || hostname.startsWith(h),
-  );
+  const isAdminHost = ADMIN_HOSTNAMES.includes(hostnameWithoutPort);
 
   // ── Admin subdomain ──────────────────────────────────────────────────────
   if (isAdminHost) {
