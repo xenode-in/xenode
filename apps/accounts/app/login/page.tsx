@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Fingerprint } from "lucide-react";
 import { resumeAuthorizationPath, vaultFreePage } from "@/lib/presentation";
+import { FlowingArt } from "@/components/FlowingArt";
 import { GoogleButton } from "@/components/GoogleButton";
 import { signInAndUnlockWithPasskey } from "@/lib/account-passkeys";
 
@@ -80,6 +81,7 @@ export default function LoginPage() {
   /** Somebody comes from Xenode Ease: one button for Google, and everything else only when they ask for it. */
   const [ease, setEase] = useState(false);
   const [byEmail, setByEmail] = useState(false);
+  const [quick, setQuick] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(
@@ -281,7 +283,8 @@ export default function LoginPage() {
     <main className="auth-shell">
       <style>{"@keyframes acct-spin{to{transform:rotate(360deg)}}"}</style>
 
-      <aside className="auth-brand-panel">
+      <aside className="auth-brand-panel" onMouseEnter={() => setQuick(true)} onMouseLeave={() => setQuick(false)}>
+        <FlowingArt quick={quick} />
         <span className="brand-glow" aria-hidden="true" />
         <Link href="/" className="auth-brand-wordmark">
           Xenode

@@ -737,6 +737,30 @@
     pointer-events: none;
   }
 
+  .flowing-art {
+    position: absolute;
+    inset: 0;
+    opacity: 0.6;
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+
+  /* Under the words, so that they can be read whatever flows by. */
+  .auth-brand-panel::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 1;
+    height: 45%;
+    background: linear-gradient(to top, #101012f2, #10101299 45%, transparent);
+    pointer-events: none;
+  }
+
+  .auth-brand-copy,
+  .auth-brand-wordmark {
+    z-index: 2;
+  }
+
   .auth-brand-panel .brand-glow {
     position: absolute;
     width: 460px;
