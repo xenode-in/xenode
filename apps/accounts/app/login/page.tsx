@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Fingerprint } from "lucide-react";
 import { resumeAuthorizationPath, vaultFreePage } from "@/lib/presentation";
+import { GoogleButton } from "@/components/GoogleButton";
 import { signInAndUnlockWithPasskey } from "@/lib/account-passkeys";
 
 type Mode = "signin" | "signup";
@@ -312,16 +313,9 @@ export default function LoginPage() {
           )}
 
           {ease && providers.google && (
-            <button
-              className="button button-block"
-              style={{ marginTop: 24, minHeight: 50 }}
-              type="button"
-              disabled={busy}
-              onClick={() => void continueWith("google")}
-            >
-              {busy && <Spinner />}
-              Continue with Google
-            </button>
+            <div style={{ marginTop: 24 }}>
+              <GoogleButton busy={busy && short} disabled={busy} onClick={() => void continueWith("google")} />
+            </div>
           )}
           {short && (
             <>
@@ -343,14 +337,7 @@ export default function LoginPage() {
             <>
               <div className="button-row" style={{ marginBottom: 20 }}>
                 {providers.google && (
-                  <button
-                    className="button button-secondary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void continueWith("google")}
-                  >
-                    Continue with Google
-                  </button>
+                  <GoogleButton disabled={busy} onClick={() => void continueWith("google")} />
                 )}
                 {providers.github && (
                   <button
