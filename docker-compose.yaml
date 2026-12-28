@@ -63,6 +63,8 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       # CIDRs of every proxy in front of Accounts (rate limits key on client IP).
       AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-}
+      # The header with the client's address, such as cf-connecting-ip, when only that proxy can reach Accounts.
+      AUTH_CLIENT_IP_HEADER: ${AUTH_CLIENT_IP_HEADER:-}
       RESEND_API_KEY: ${RESEND_API_KEY:?}
       EMAIL_FROM: ${EMAIL_FROM:?}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -117,6 +119,8 @@ services:
       RZP_FREEFALL_PLUS_MONTHLY: ${RZP_FREEFALL_PLUS_MONTHLY:-}
       FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      # "true": visitors see that Xenode is being built. Xenode Ease and the admin panel work.
+      BEING_BUILT: ${BEING_BUILT:-}
       ORGS_ENABLED: ${ORGS_ENABLED:-false}
       ONLYOFFICE_V2_ENABLED: ${ONLYOFFICE_V2_ENABLED:-false}
       SAFE_PREVIEW_GLOBAL_ENABLED: ${SAFE_PREVIEW_GLOBAL_ENABLED:-false}

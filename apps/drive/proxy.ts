@@ -1,5 +1,6 @@
 import { isCrossOriginProductRequest } from "@xenode/identity-core";
 import { randomBytes } from "node:crypto";
+import { beingBuilt } from "@/lib/being-built";
 import { driveContentSecurityPolicy } from "@/lib/security/csp";
 import { loginPath, RETURN_PATH_HEADER } from "@/lib/auth/return-path";
 import { getServerProductOrigin } from "@xenode/config";
@@ -186,6 +187,11 @@ function routeRequest(req: NextRequest) {
 /** Preserve routing/auth decisions while supplying the trusted nonce to SSR. */
 export function proxy(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
+  const host = (req.headers.get("host") ?? "").split(":")[0];
+  if (!ADMIN_HOSTNAMES.includes(host)) {
+    const closed = beingBuilt(pathname);
+    if (closed) return closed;
+  }
   if (pathname.startsWith("/api/") || pathname === "/auth/logout/cleanup" || pathname.startsWith("/internal-editors/")) return routeRequest(req);
   const nonce = randomBytes(32).toString("base64");
   const policy = driveContentSecurityPolicy(nonce, pathname === "/checkout" || pathname.startsWith("/checkout/"));

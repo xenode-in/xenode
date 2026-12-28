@@ -298,7 +298,8 @@ async function createAccountsAuth() {
         // Per-IP limits need the client address; behind a proxy chain list
         // the proxies so Better Auth does not fall back to one shared bucket.
         ipAddress: {
-          ipAddressHeaders: ["x-forwarded-for"],
+          // Behind Cloudflare: "cf-connecting-ip". Only where nobody else can reach Accounts, or it could be made up.
+          ipAddressHeaders: [process.env.AUTH_CLIENT_IP_HEADER?.trim(), "x-forwarded-for"].filter((name) => !!name) as string[],
           trustedProxies: trustedProxyCidrs(process.env.AUTH_TRUSTED_PROXIES),
         },
       },

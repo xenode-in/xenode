@@ -39,6 +39,27 @@ describe("proxy office routing", () => {
     expect(proxy(apiRequest("https://obsolete.test")).status).toBe(403);
   });
 
+  it("shows everybody that it is being built, but for Xenode Ease, payments, jobs and the admin panel", async () => {
+    vi.stubEnv("DRIVE_ORIGIN", "https://drive.xenode.in");
+    vi.stubEnv("BEING_BUILT", "true");
+    for (const host of ["xenode.in", "drive.xenode.in", "photos.xenode.in", "admin.xenode.in.evil.test"]) {
+      for (const path of ["/", "/dashboard", "/auth/login", "/admin/login"]) {
+        const response = proxy(request(host, path));
+        expect(response.status).toBe(503);
+        expect(await response.text()).toContain("still building this");
+      }
+      for (const path of ["/api/objects", "/api/admin/login", "/api/freefallx", "/api/payment/razorpay/webhook/x"]) {
+        expect(proxy(request(host, path)).status).toBe(503);
+      }
+      for (const path of ["/api/freefall/account", "/api/payment/razorpay/webhook", "/api/cron/purge-bin"]) {
+        expect(proxy(request(host, path)).headers.get("x-middleware-next")).toBe("1");
+      }
+    }
+    expect(proxy(request("admin.xenode.in", "/login")).headers.get("x-middleware-rewrite")).toBe("https://admin.xenode.in/admin/login");
+    vi.stubEnv("BEING_BUILT", "");
+    expect(proxy(request("drive.xenode.in", "/pricing")).status).toBe(200);
+  });
+
   it("allows the canonical Office editor route on the Drive host", () => {
     const response = proxy(request("xenode.in", "/office-editor/editor"));
 

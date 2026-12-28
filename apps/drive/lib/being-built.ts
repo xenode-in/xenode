@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+
+/**
+ * While BEING_BUILT is "true", everybody sees a page that says so, on every host
+ * that leads to Drive. What Xenode Ease needs goes on to work: its accounts and
+ * gateway, payments and scheduled jobs. The admin panel has a host of its own.
+ */
+const OPEN = ["/api/freefall/", "/api/payment/razorpay/webhook", "/api/cron/"];
+
+const PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Xenode is being built</title>
+<style>
+  :root { color-scheme: light dark; --ground: #fafafa; --ink: #18181b; --quiet: #52525b; }
+  @media (prefers-color-scheme: dark) { :root { --ground: #09090b; --ink: #fafafa; --quiet: #a1a1aa; } }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--ground); color: var(--ink);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 32rem; padding: 2rem; }
+  p.name { margin: 0 0 2rem; font-weight: 600; letter-spacing: -0.01em; }
+  h1 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.15; letter-spacing: -0.025em; }
+  p { margin: 0; color: var(--quiet); }
+  p.name { color: var(--ink); }
+</style>
+</head>
+<body><main>
+<p class="name">Xenode</p>
+<h1>We are still building this.</h1>
+<p>Xenode Drive and Photos are not open yet. Please come back soon.</p>
+</main></body>
+</html>`;
+
+/** The answer for a visitor, or null when this request goes on as usual. */
+export function beingBuilt(pathname: string): NextResponse | null {
+  if (process.env.BEING_BUILT !== "true") return null;
+  if (OPEN.some((path) => pathname === path || (path.endsWith("/") && pathname.startsWith(path)))) return null;
+  // 503: search engines and apps understand that it is only for a while
+  const headers = { "Cache-Control": "no-store", "Retry-After": "86400", "X-Robots-Tag": "noindex" };
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Xenode is being built. Please come back soon.", code: "being_built" }, { status: 503, headers });
+  }
+  return new NextResponse(PAGE, {
+    status: 503,
+    headers: {
+      ...headers,
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    },
+  });
+}

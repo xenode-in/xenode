@@ -1,0 +1,78 @@
+# What runs on the server right now: Accounts and Drive, behind Traefik of Coolify and Cloudflare.
+#
+# Used together with docker-compose.yaml, which says how each of them is built and what it needs:
+#   docker compose -p xenode -f docker-compose.yaml -f deploy/production.compose.yaml up -d accounts drive redis
+#
+# The site from before still runs beside it. These routes have a higher priority, so taking this stack down brings it back.
+x-limits: &limits
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+
+services:
+  accounts:
+    <<: *limits
+    image: xenode-accounts:${RELEASE:-latest}
+    ports: !reset []
+    mem_limit: 1g
+    networks: [default, coolify]
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1:3001/api/health"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.middlewares.xenode-cloudflare.ipallowlist.sourcerange: "173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
+      traefik.http.routers.xenode-accounts.entrypoints: https
+      traefik.http.routers.xenode-accounts.rule: Host(`accounts.xenode.in`)
+      traefik.http.routers.xenode-accounts.priority: "1000"
+      traefik.http.routers.xenode-accounts.middlewares: xenode-cloudflare
+      traefik.http.routers.xenode-accounts.service: xenode-accounts
+      traefik.http.routers.xenode-accounts.tls: "true"
+      traefik.http.routers.xenode-accounts.tls.certresolver: letsencrypt
+      traefik.http.services.xenode-accounts.loadbalancer.server.port: "3001"
+
+  drive:
+    <<: *limits
+    image: xenode-drive:${RELEASE:-latest}
+    ports: !reset []
+    mem_limit: 1536m
+    stop_grace_period: 30s
+    depends_on: [redis]
+    networks: [default, coolify]
+    healthcheck:
+      # Without a key it says 401: then Next.js, its routes and the database client are there
+      test: ["CMD-SHELL", "wget -S -qO- http://127.0.0.1:3000/api/freefall/account 2>&1 | grep -q ' 401 '"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: coolify
+      traefik.http.middlewares.xenode-cloudflare-drive.ipallowlist.sourcerange: "173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
+      traefik.http.routers.xenode-drive.entrypoints: https
+      traefik.http.routers.xenode-drive.rule: Host(`drive.xenode.in`) || Host(`photos.xenode.in`) || Host(`xenode.in`) || Host(`admin.xenode.in`)
+      traefik.http.routers.xenode-drive.priority: "1000"
+      traefik.http.routers.xenode-drive.middlewares: xenode-cloudflare-drive
+      traefik.http.routers.xenode-drive.service: xenode-drive
+      traefik.http.routers.xenode-drive.tls: "true"
+      traefik.http.routers.xenode-drive.tls.certresolver: letsencrypt
+      traefik.http.services.xenode-drive.loadbalancer.server.port: "3000"
+
+  # Only for tickets and events of the realtime connection. Nothing in it has to be kept.
+  redis:
+    <<: *limits
+    image: redis:7-alpine
+    restart: always
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    user: redis
+    read_only: true
+    networks: [default]
+
+networks:
+  coolify:
+    external: true
