@@ -299,10 +299,12 @@ export default function LoginPage() {
 
       <section className="auth-form-panel">
         <div className="auth-form-inner">
-          <Link href="/" className="brand">
-            <span className="brand-mark">X</span>
-            <span className="brand-wordmark">Xenode</span>
-          </Link>
+          {!ease && (
+            <Link href="/" className="brand">
+              <span className="brand-mark">X</span>
+              <span className="brand-wordmark">Xenode</span>
+            </Link>
+          )}
 
           <h1 className="auth-heading">
             {ease ? "Sign in to Xenode Ease" : isSignin ? "Welcome back" : "Create your account"}

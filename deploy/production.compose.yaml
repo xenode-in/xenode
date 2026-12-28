@@ -63,6 +63,17 @@ services:
       traefik.http.routers.xenode-drive.tls: "true"
       traefik.http.routers.xenode-drive.tls.certresolver: letsencrypt
       traefik.http.services.xenode-drive.loadbalancer.server.port: "3000"
+      # The app of somebody who is signed in comes straight here, and not through Cloudflare: from India that led over the USA, 456 ms
+      # there and back instead of 46. Only its own routes are open like that. The header with the address of a visitor is worth
+      # something only when Cloudflare has written it, so it is taken away here.
+      traefik.http.middlewares.xenode-near.headers.customrequestheaders.CF-Connecting-IP: ""
+      traefik.http.routers.xenode-near.entrypoints: https
+      traefik.http.routers.xenode-near.rule: "Host(`drive.xenode.in`) && PathPrefix(`/api/freefall/`) && !PathPrefix(`/api/freefall/gateway`) && !(ClientIP(`173.245.48.0/20`) || ClientIP(`103.21.244.0/22`) || ClientIP(`103.22.200.0/22`) || ClientIP(`103.31.4.0/22`) || ClientIP(`141.101.64.0/18`) || ClientIP(`108.162.192.0/18`) || ClientIP(`190.93.240.0/20`) || ClientIP(`188.114.96.0/20`) || ClientIP(`197.234.240.0/22`) || ClientIP(`198.41.128.0/17`) || ClientIP(`162.158.0.0/15`) || ClientIP(`104.16.0.0/13`) || ClientIP(`104.24.0.0/14`) || ClientIP(`172.64.0.0/13`) || ClientIP(`131.0.72.0/22`) || ClientIP(`2400:cb00::/32`) || ClientIP(`2606:4700::/32`) || ClientIP(`2803:f800::/32`) || ClientIP(`2405:b500::/32`) || ClientIP(`2405:8100::/32`) || ClientIP(`2a06:98c0::/29`) || ClientIP(`2c0f:f248::/32`))"
+      traefik.http.routers.xenode-near.priority: "2000"
+      traefik.http.routers.xenode-near.middlewares: xenode-near
+      traefik.http.routers.xenode-near.service: xenode-drive
+      traefik.http.routers.xenode-near.tls: "true"
+      traefik.http.routers.xenode-near.tls.certresolver: letsencrypt
       # The homepage and everything else that is public stay with the site from before. Nobody can sign in to it, sign up or
       # open the app: that is answered here. So are the payments of Xenode Ease, which Razorpay reports to xenode.in.
       traefik.http.routers.xenode-closed.entrypoints: https

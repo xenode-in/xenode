@@ -117,6 +117,8 @@ services:
       RZP_ORG_BUSINESS_YEARLY: ${RZP_ORG_BUSINESS_YEARLY:-}
       RZP_FREEFALL_STARTER_MONTHLY: ${RZP_FREEFALL_STARTER_MONTHLY:-}
       RZP_FREEFALL_PLUS_MONTHLY: ${RZP_FREEFALL_PLUS_MONTHLY:-}
+      # The address of the server itself. The app goes straight there, and not through a CDN that may lie far away.
+      FREEFALL_NEAR: ${FREEFALL_NEAR:-}
       FIREWORKS_API_KEY: ${FIREWORKS_API_KEY:-}
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       # "true": nobody can log in, sign up or open Drive. Xenode Ease and the admin panel work.

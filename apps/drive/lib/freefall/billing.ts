@@ -53,6 +53,8 @@ export async function freefallOverview(accountId: string) {
     day: { limit: access.dailyLimit, used: access.usedToday },
     /** Why nothing works right now: "", "paused", "blocked", "credits" or "daily". */
     refusal: access.refusal,
+    /** Where the app can go straight to, or null. It checks the certificate of this host there in any case. */
+    near: process.env.FREEFALL_NEAR?.trim() || null,
     plans: FREEFALL_PLANS.filter((one) => process.env[one.env]).map(({ slug, name, pricePaise, credits }) => ({ slug, name, pricePaise, credits })),
     packs: process.env.RAZORPAY_KEY_ID ? FREEFALL_PACKS : [],
   };

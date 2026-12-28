@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { Agent } from "undici";
 import { z } from "zod";
 import {
   consumeRateLimit, findFreefallDevice, freefallDayEnds, readFreefallAccess, spendFreefallCredits, type FreefallRefusal,
@@ -22,6 +23,12 @@ const AT_ONCE = 4;
 /** For how long an answer is still read after the PC has hung up: only its end says what it cost. */
 const LAST_MS = 20_000;
 const LONGEST_MS = 300_000;
+
+/**
+ * Lines to the AI that stay open between two questions. A new one costs 130 ms,
+ * and usually it would be closed after four seconds.
+ */
+const lines = new Agent({ keepAliveTimeout: 55_000, keepAliveMaxTimeout: 300_000, connections: 128 });
 
 const running = new Map<string, number>();
 
@@ -148,7 +155,9 @@ export async function askFreefallModel(request: Request) {
       body: JSON.stringify(asked),
       redirect: "error",
       signal: stop.signal,
-    });
+      cache: "no-store",
+      dispatcher: lines,
+    } as RequestInit);
     if (!reply.ok || !reply.body) {
       clearTimeout(longest);
       await reply.body?.cancel();
